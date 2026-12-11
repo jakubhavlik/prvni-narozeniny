@@ -17,6 +17,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const easeOutBack = t => { t = clamp(t, 0, 1); const c = 1.70158; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+const easeInOut = t => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 const fmt = (s, o) => s.replace(/\{(\w+)\}/g, (m, k) => (o[k] != null ? o[k] : m));
 function buzz(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} }
 
@@ -80,14 +81,42 @@ function sunburst(cx, cy, c1, c2, rot) {
   ctx.restore();
 }
 
-/* Placeholder baby. In phase 3 the head becomes a photo cut-out with three expressions. */
+/* Placeholder baby. In phase 3 the head becomes a photo cut-out with three expressions, so every pose shares babyHead().
+   Poses: sit (default), stand (o.lean tilts her about her feet), crawl (side view, facing right, o.step moves the limbs),
+   lie (seen from above, hips at local y 118). o.eyeOpen and o.mouthOpen run from 0 to 1 and apply to the neutral face. */
+const POSES = {
+  sit(c) {
+    paper(c, () => rr(-36, 30, 72, 78, 28));
+    paper(C.skin, () => disc(-42, 58, 11), { shadow: 0 }); paper(C.skin, () => disc(42, 58, 11), { shadow: 0 });
+  },
+  stand(c, st) {
+    paper(C.skin, () => rr(-28, 118, 22, 74 - Math.max(0, Math.sin(st)) * 6, 10), { shadow: 0 });
+    paper(C.skin, () => rr(6, 118, 22, 74 - Math.max(0, -Math.sin(st)) * 6, 10), { shadow: 0 });
+    paper(c, () => rr(-34, 36, 68, 92, 26));
+    paper(C.skin, () => rr(-94, 44, 64, 18, 9), { shadow: 0 }); paper(C.skin, () => rr(30, 44, 64, 18, 9), { shadow: 0 });
+  },
+  crawl(c, st) {
+    const a = Math.sin(st) * 9;
+    for (const [x, r] of [[-26 - a, 11], [-104 + a, 13]]) paper(C.skin, () => disc(x, 84, r), { shadow: 0 });
+    paper(c, () => rr(-124, 12, 108, 58, 28));
+    for (const [x, r] of [[-4 + a, 11], [-84 - a, 13]]) paper(C.skin, () => disc(x, 86, r), { shadow: 0 });
+  },
+  lie(c, st) {
+    const k = Math.sin(st) * 8;
+    paper(C.skin, () => rr(-32, 120 + k, 24, 54, 12), { shadow: 0 }); paper(C.skin, () => rr(8, 120 - k, 24, 54, 12), { shadow: 0 });
+    paper(C.skin, () => rr(-86, 46, 52, 18, 9), { shadow: 0 }); paper(C.skin, () => rr(34, 46, 52, 18, 9), { shadow: 0 });
+    paper(c, () => rr(-38, 32, 76, 100, 30));
+  },
+};
 function baby(x, y, s, mood, o) {
   o = o || {};
   ctx.save(); ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot); ctx.scale(s * (o.sx || 1), s * (o.sy || 1));
-  if (!o.headOnly) {
-    paper(o.onesie || C.yolk, () => rr(-36, 30, 72, 78, 28));
-    paper(C.skin, () => disc(-42, 58, 11), { shadow: 0 }); paper(C.skin, () => disc(42, 58, 11), { shadow: 0 });
-  }
+  if (o.lean) { ctx.translate(0, 192); ctx.rotate(o.lean); ctx.translate(0, -192); }
+  if (!o.headOnly) POSES[o.pose || 'sit'](o.onesie || C.yolk, o.step || 0);
+  babyHead(mood, o);
+  ctx.restore();
+}
+function babyHead(mood, o) {
   paper(C.skin, () => disc(-45, 4, 9), { shadow: 0 }); paper(C.skin, () => disc(45, 4, 9), { shadow: 0 });
   paper(C.skin, () => disc(0, 0, 46));
   ctx.strokeStyle = C.hair; ctx.lineWidth = 5; ctx.lineCap = 'round';
@@ -116,10 +145,17 @@ function baby(x, y, s, mood, o) {
     ctx.fillStyle = C.paper; disc(-ex + 2, ey - 2, 2); ctx.fill(); disc(ex + 2, ey - 2, 2); ctx.fill();
     ctx.fillStyle = C.ink; disc(0, 20, 6.5); ctx.fill();
   } else {
-    disc(-ex, ey, 4.5); ctx.fill(); disc(ex, ey, 4.5); ctx.fill();
-    ctx.beginPath(); ctx.arc(0, 13, 9, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+    const eo = o.eyeOpen == null ? 1 : clamp(o.eyeOpen, 0, 1), mo = o.mouthOpen || 0;
+    if (eo < 0.12) { ctx.beginPath(); ctx.arc(-ex, ey, 7, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke(); ctx.beginPath(); ctx.arc(ex, ey, 7, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke(); }
+    else for (const x of [-ex, ex]) {
+      ctx.beginPath(); ctx.ellipse(x, ey + 4.5 * (1 - eo), 4.5, 4.5 * eo, 0, 0, TAU); ctx.fill();
+      if (eo < 0.95) { ctx.beginPath(); ctx.moveTo(x - 7, ey + 9 * (1 - eo) - 4); ctx.lineTo(x + 7, ey + 9 * (1 - eo) - 4); ctx.stroke(); }
+    }
+    if (mo > 0.05) {
+      ctx.beginPath(); ctx.ellipse(0, 16, 10, 3 + 11 * mo, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = C.tomato; ctx.beginPath(); ctx.ellipse(0, 16 + 7 * mo, 6, 3 * mo, 0, 0, TAU); ctx.fill();
+    } else { ctx.beginPath(); ctx.arc(0, 13, 9, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke(); }
   }
-  ctx.restore();
 }
 function partyHat(x, y, s) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(-0.2); ctx.scale(s, s);
@@ -151,37 +187,61 @@ function bottle(x, y, rot, s) {
   for (let i = 0; i < 3; i++) { ctx.moveTo(-13, -4 + i * 9); ctx.lineTo(-4, -4 + i * 9); } ctx.stroke();
   ctx.restore();
 }
+/* The guide finger. The same white glove shows what to do on the command card and inside every scene,
+   so "copy the finger" only has to be learned once. Its fingertip is at (x, y). */
+function finger(x, y, s, rot, alpha) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot == null ? 0.3 : rot); ctx.scale(s, s);
+  if (alpha != null) ctx.globalAlpha = clamp(alpha, 0, 1);
+  paper(C.paper, () => rr(7, 19, 11, 20, 5.5), { shadow: 0 });                      // three curled fingers
+  paper(C.paper, () => rr(17, 21, 11, 20, 5.5), { shadow: 0 });
+  paper(C.paper, () => rr(27, 24, 10, 18, 5), { shadow: 0 });
+  paper(C.paper, () => rr(-9, 28, 46, 34, 13), { shadow: 3 });                      // palm
+  paper(C.paper, () => { ctx.beginPath(); ctx.ellipse(-15, 40, 7, 12, 0.6, 0, TAU); }, { shadow: 0 });   // thumb
+  paper(C.paper, () => rr(-8, -4, 16, 48, 8), { shadow: 0 });                       // index finger
+  ctx.restore();
+}
 function gestureIcon(kind, x, y, t) {
   ctx.save(); ctx.translate(x, y);
-  paper(C.paper, () => disc(0, 0, 36), { shadow: 4 });
+  paper(C.ink, () => disc(0, 0, 42), { shadow: 4 });
   if (kind === 'tap') {
-    const p = (t * 2.2) % 1;
-    ctx.strokeStyle = C.tomato; ctx.lineWidth = 4; ctx.globalAlpha = 1 - p; disc(0, 0, 10 + p * 20); ctx.stroke(); ctx.globalAlpha = 1;
-    ctx.fillStyle = C.ink; disc(0, 0, 9); ctx.fill();
+    const p = (t * 2.2) % 1, down = p < 0.4;
+    if (down) { ctx.globalAlpha = 1 - p / 0.4; ctx.strokeStyle = C.yolk; ctx.lineWidth = 4; disc(-2, -12, 8 + p * 50); ctx.stroke(); ctx.globalAlpha = 1; }
+    finger(-8 - (down ? 0 : 2), -18 + (down ? 0 : 8), 0.66);
   } else if (kind === 'still') {
-    ctx.fillStyle = C.ink; disc(0, 0, 9); ctx.fill();
-    ctx.strokeStyle = C.tomato; ctx.lineWidth = 6; ctx.lineCap = 'round'; disc(0, 0, 23); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(-16, -16); ctx.lineTo(16, 16); ctx.stroke();
+    finger(-8, -19, 0.66);
+    ctx.strokeStyle = C.tomato; ctx.lineWidth = 7; ctx.lineCap = 'round'; disc(0, 0, 31); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-22, -22); ctx.lineTo(22, 22); ctx.stroke();
+  } else if (kind === 'swipe') {
+    const p = (t * 1.4) % 1, dx = lerp(-20, 20, easeInOut(p));
+    ctx.strokeStyle = C.yolk; ctx.lineWidth = 4.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const off of [14, 26]) { ctx.globalAlpha = 1 - off / 40; ctx.beginPath(); ctx.moveTo(dx - off - 4, -22); ctx.lineTo(dx - off + 3, -15); ctx.lineTo(dx - off - 4, -8); ctx.stroke(); }
+    ctx.globalAlpha = 1; finger(dx - 4, -18, 0.66, 0.6);
   } else {
-    const dx = Math.sin(t * 7) * 9;
-    ctx.strokeStyle = C.tomato; ctx.lineWidth = 4.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath();
-    ctx.moveTo(-19, -7); ctx.lineTo(-26, 0); ctx.lineTo(-19, 7); ctx.moveTo(19, -7); ctx.lineTo(26, 0); ctx.lineTo(19, 7); ctx.stroke();
-    ctx.fillStyle = C.ink; disc(dx, 0, 9); ctx.fill();
+    const dx = Math.sin(t * 7) * 13;
+    ctx.strokeStyle = C.yolk; ctx.lineWidth = 4.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath();
+    ctx.moveTo(-26, -22); ctx.lineTo(-33, -15); ctx.lineTo(-26, -8); ctx.moveTo(26, -22); ctx.lineTo(33, -15); ctx.lineTo(26, -8); ctx.stroke();
+    finger(dx - 8, -18, 0.66);
   }
   ctx.restore();
 }
 
-/* In-scene hints. Shown from the start of a round until the player does the right thing. */
-function arrowDown(x, y) {      // tip at (x, y)
-  ctx.save(); ctx.translate(x, y);
-  paper(C.yolk, () => { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-17, -22); ctx.lineTo(-7, -22); ctx.lineTo(-7, -46); ctx.lineTo(7, -46); ctx.lineTo(7, -22); ctx.lineTo(17, -22); ctx.closePath(); }, { shadow: 3 });
-  ctx.restore();
-}
-function tapHint(x, y, p) {     // p = 0..1 inside the beat; the arrow lands and the spot ripples as the beat does
-  const near = p > 0.82 || p < 0.12, bob = near ? 0 : -8 - Math.sin(p * Math.PI) * 7;
+/* In-scene guides. Shown from the start of a round until the player does the right thing. */
+function tapHint(x, y, p) {     // p = 0..1 inside the beat: the finger presses as the beat lands and lifts in between
+  const down = p > 0.85 || p < 0.15, lift = down ? 0 : 6 + Math.sin(p * Math.PI) * 10;
   if (p < 0.3) { ctx.globalAlpha = 1 - p / 0.3; ctx.lineWidth = 4; ctx.strokeStyle = C.paper; disc(x, y, 14 + p * 60); ctx.stroke(); ctx.globalAlpha = 1; }
-  paper(C.paper, () => disc(x, y, near ? 13 : 11), { shadow: near ? 1 : 4 });
-  arrowDown(x, y - 20 + bob);
+  paper(C.yolk, () => disc(x, y, down ? 13 : 10), { shadow: 0 });
+  finger(x - lift * 0.5, y + lift, 1, 0.5);
+}
+function handsOff(x, y, frac, k) {   // "don't": the guide finger crossed out, inside a ring that drains with the time left
+  ctx.save(); ctx.translate(x, y); ctx.scale(k || 1, k || 1);
+  paper(C.ink, () => disc(0, 0, 46), { shadow: 4 });
+  finger(-8, -19, 0.66);
+  ctx.lineCap = 'round'; ctx.lineWidth = 7;
+  ctx.strokeStyle = 'rgba(255,248,236,.22)'; disc(0, 0, 33); ctx.stroke();
+  ctx.strokeStyle = C.tomato;
+  if (frac > 0.004) { ctx.beginPath(); ctx.arc(0, 0, 33, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(frac, 0, 1)); ctx.stroke(); }
+  ctx.beginPath(); ctx.moveTo(-23, -23); ctx.lineTo(23, 23); ctx.stroke();
+  ctx.restore();
 }
 function chevron(x, y, dir) {
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -189,6 +249,45 @@ function chevron(x, y, dir) {
     ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.beginPath();
     ctx.moveTo(x - dir * 6, y - 10); ctx.lineTo(x + dir * 6, y); ctx.lineTo(x - dir * 6, y + 10); ctx.stroke();
   }
+}
+function chevronsAlong(x0, y0, x1, y1) {   // chevrons marching from (x0, y0) toward (x1, y1)
+  const len = Math.hypot(x1 - x0, y1 - y0); if (len < 8) return;
+  const n = Math.max(1, Math.round(len / 30)), ph = (S.time * 2.2) % 1, a = Math.atan2(y1 - y0, x1 - x0);
+  for (let i = 0; i < n; i++) { const k = (i + ph) / n; ctx.save(); ctx.translate(lerp(x0, x1, k), lerp(y0, y1, k)); ctx.rotate(a); chevron(0, 0, 1); ctx.restore(); }
+}
+function dashed(path) { ctx.setLineDash([8, 6]); ctx.lineWidth = 3.5; ctx.strokeStyle = C.ink; path(); ctx.stroke(); ctx.setLineDash([]); }
+function slot(x, y, w, h, r) {   // dashed outline: something belongs here
+  paper('rgba(255,248,236,.4)', () => rr(x - w / 2, y - h / 2, w, h, r), { shadow: 0, noStroke: true });
+  dashed(() => rr(x - w / 2, y - h / 2, w, h, r));
+}
+function dragLoop(x0, y0, x1, y1) {   // the guide finger drags from (x0, y0) to (x1, y1), over and over
+  const u = (S.time * 0.9) % 1, a = u < 0.1 ? u / 0.1 : u > 0.8 ? (1 - u) / 0.2 : 1, k = easeInOut(clamp(u / 0.7, 0, 1));
+  finger(lerp(x0, x1, k), lerp(y0, y1, k), 0.95, 0.3, a);
+}
+function underGuide(hx, tx, y) {   // Catch and Steady: where the hand belongs, and which way to move it
+  const dir = Math.sign(tx - hx) || 1;
+  slot(tx, y + 9, 84, 58, 24);
+  chevronsAlong(hx + dir * 44, y + 6, tx - dir * 36, y + 6);
+}
+function swipeLoop(x, y, dx, dy, span) {   // the guide finger sweeps through (x, y) along (dx, dy), chevrons ahead of it
+  const u = (S.time * 1.2) % 1, k = easeInOut(clamp(u / 0.75, 0, 1)), a = u < 0.08 ? u / 0.08 : u > 0.75 ? (1 - u) / 0.25 : 1;
+  chevronsAlong(x - dx * span * 0.2, y - dy * span * 0.2, x + dx * span * 0.6, y + dy * span * 0.6);
+  finger(x + dx * span * (k - 0.5), y + dy * span * (k - 0.5), 1, 0.3, a);
+}
+function pressFinger(x, y, down) {   // the guide finger over (x, y): pressing with a ripple when down, hovering lifted otherwise
+  if (down) { const p = (S.time * 2.4) % 1; ctx.globalAlpha = 1 - p; ctx.lineWidth = 4; ctx.strokeStyle = C.paper; disc(x, y, 14 + p * 40); ctx.stroke(); ctx.globalAlpha = 1; }
+  const lift = down ? 0 : 16;
+  finger(x - lift * 0.5, y + lift, 1, 0.5);
+}
+function pips(n, have, x, y) {   // how many times: a row of pips that fill up
+  const gap = 30, x0 = x - (n - 1) * gap / 2;
+  for (let i = 0; i < n; i++) paper(i < have ? C.yolk : 'rgba(255,248,236,.35)', () => disc(x0 + i * gap, y, 10), { shadow: i < have ? 3 : 0, lw: 2.5 });
+}
+function swipeFrom(gs, x, y, min) {   // the stroke direction once the pressed pointer has moved min from where the stroke began
+  if (!gs.press) return null;
+  const dx = x - gs.press.x, dy = y - gs.press.y, d = Math.hypot(dx, dy);
+  if (d < min) return null;
+  gs.press = { x, y }; return { x: dx / d, y: dy / d };
 }
 function wrap(str, size, maxW, body, weight) {
   setFont(size, body, weight);
@@ -315,7 +414,7 @@ const MUSIC = {
 /* ============================ STATE ============================ */
 const S = { phase: 'title', t: 0, dur: 0, time: 0, rounds: ROUNDS, r: 0, results: [], game: null, gs: null, gid: '',
             speed: 1, resolveAt: null, frozen: 1, faster: false, skipped: false, practice: false, practiceId: null, tries: 1,
-            shake: 0, lastTick: 0 };
+            shake: 0, lastTick: 0, menu: null };
 try { AU.muted = localStorage.getItem('fym.muted') === '1'; } catch (e) {}
 
 /* ============================ MICROGAMES ============================
@@ -359,10 +458,9 @@ GAMES.burp = {
     const sq = gs.squash, mood = gs.result === 'win' ? 'burp' : gs.result === 'lose' ? 'cry' : sq > 0.3 ? 'surprised' : 'neutral';
     baby(W / 2, cy - 10, 1.35, mood, { sx: 1 + sq * 0.12, sy: 1 - sq * 0.1, rot: Math.sin(S.time * 40) * gs.wob * 0.06 });
     hand(W / 2 + 104 - gs.pat * 26, cy + 76, 0.95, -1.15);
-    const gap = 30, x0 = W / 2 - (gs.need - 1) * gap / 2;
-    for (let i = 0; i < gs.need; i++) paper(i < gs.hits ? C.yolk : 'rgba(255,248,236,.35)', () => disc(x0 + i * gap, cy - 128, 10), { shadow: i < gs.hits ? 3 : 0, lw: 2.5 });
+    pips(gs.need, gs.hits, W / 2, cy - 128);
     if (gs.msgT > 0 && !gs.result) sticker(gs.msg, W / 2, cy + 176, 24, gs.msgGood ? C.paper : C.ink, gs.msgGood ? C.ink : C.paper, gs.msgGood ? -0.04 : 0.04);
-    if (!gs.result && gs.hits === 0) { const b = BEAT.now(); tapHint(W / 2 - 94, cy + 64, b - Math.floor(b)); }   // hint until the first good tap
+    if (!gs.result && gs.hits === 0) { const b = BEAT.now(); tapHint(W / 2 - 104, cy + 70, b - Math.floor(b)); }   // hint until the first good tap
   },
 };
 
@@ -399,6 +497,7 @@ GAMES.shhh = {
     paper(C.yolk, () => rr(cx - 120, cy + 90, 14, 26, 5), { shadow: 2 }); paper(C.yolk, () => rr(cx + 106, cy + 90, 14, 26, 5), { shadow: 2 });
     if (!woke) {
       for (let i = 0; i < 3; i++) { const ph = (S.time * 0.55 + i / 3) % 1; ctx.globalAlpha = Math.sin(ph * Math.PI); label('z', cx - 8 + ph * 46 + i * 6, cy - 54 - ph * 62, 16 + ph * 22, C.paper); ctx.globalAlpha = 1; }
+      if (gs.result !== 'win') handsOff(cx, Math.min(H - 112, cy + 200), timeLeft(), 1 + (RM ? 0 : Math.sin(S.time * 4) * 0.03));
     }
   },
 };
@@ -459,22 +558,475 @@ GAMES.catch = {
     const drawItem = (it, x, y, rot) => (it.kind === 'paci' ? pacifier(x, y, rot, 1.05) : bottle(x, y, rot, 1));
     for (const it of gs.items) if (it.state === 'air' || it.state === 'floor') drawItem(it, it.x, it.y, it.state === 'floor' ? 1.3 : it.rot);
     const next = gs.items.find(it => it.state === 'air' || it.state === 'wait');
-    if (!gs.result && next && Math.abs(gs.hx - next.lx) > 30) {                    // hint: where the hand should go
-      const dir = Math.sign(next.lx - gs.hx) || 1, from = gs.hx + dir * 44, span = (next.lx - dir * 36 - from) * dir;
-      paper('rgba(255,248,236,.4)', () => rr(next.lx - 42, gs.handY - 20, 84, 58, 24), { shadow: 0, noStroke: true });
-      ctx.setLineDash([8, 6]); ctx.lineWidth = 3.5; ctx.strokeStyle = C.ink; rr(next.lx - 42, gs.handY - 20, 84, 58, 24); ctx.stroke(); ctx.setLineDash([]);
-      if (span > 8) { const n = Math.max(1, Math.round(span / 30)), ph = (S.time * 2.2) % 1; for (let i = 0; i < n; i++) chevron(from + dir * span * ((i + ph) / n), gs.handY + 6, dir); }
-      arrowDown(next.lx, gs.handY - 26 + (RM ? 0 : Math.sin(S.time * 8) * 5));
-    }
+    const hinting = !gs.result && next && Math.abs(gs.hx - next.lx) > 30;
+    if (hinting) underGuide(gs.hx, next.lx, gs.handY);
     hand(gs.hx, gs.handY, 1.12, 0, 46);
     let n = 0; for (const it of gs.items) if (it.state === 'caught') { drawItem(it, gs.hx - 12 + n * 26, gs.handY - 20, -0.2 + n * 0.5); n++; }
+    if (hinting) dragLoop(gs.hx, gs.handY + 12, next.lx, gs.handY + 12);
+  },
+};
+
+/* --- Peekaboo: tap while her face is out from behind the blanket. One pip per peek. --- */
+GAMES.peek = {
+  icon: 'tap',
+  duration: () => 5.0,
+  init(lv) { return { lv, need: lv === 1 ? 2 : 3, hits: 0, vis: false, left: 0.6, peeks: 0, scored: false, drop: 0, squash: 0, wig: 0, result: null, rt: 0 }; },
+  down(gs) {
+    if (gs.vis && !gs.scored) {
+      gs.scored = true; gs.hits++; gs.squash = 1; SFX.good(gs.hits); buzz(15); burst(W / 2, H * 0.5 - 4, 8, [C.paper, C.yolk]);
+      if (gs.hits >= gs.need) { gs.result = 'win'; burst(W / 2, H * 0.5 - 60, 16, [C.mint, C.paper, C.yolk], { up: 160 }); }
+    } else if (!gs.vis) { gs.wig = 1; SFX.tap(); }
+  },
+  update(gs, dt) {
+    if (gs.result) gs.rt += dt;
+    else if ((gs.left -= dt) <= 0) {
+      gs.vis = !gs.vis;
+      if (gs.vis) { gs.left = gs.peeks ? 0.9 : 1.2; gs.peeks++; gs.scored = false; } else gs.left = 0.5;
+    }
+    gs.drop += ((gs.vis || gs.result ? 1 : 0) - gs.drop) * Math.min(1, dt * 14);
+    gs.squash = Math.max(0, gs.squash - dt * 5); gs.wig = Math.max(0, gs.wig - dt * 4);
+  },
+  timeout() { return 'lose'; },
+  draw(gs) {
+    const cy = H * 0.5, hy = cy - 10;
+    sunburst(W / 2, cy, C.cheek, '#FFA3B4', RM ? 0 : S.time * 0.2);
+    const mood = gs.result === 'lose' ? 'cry' : gs.result === 'win' || gs.squash > 0.2 ? 'happy' : 'surprised';
+    baby(W / 2, hy, 1.3, mood, { sx: 1 + gs.squash * 0.1, sy: 1 - gs.squash * 0.08 });
+    const thrown = gs.result === 'win' ? gs.rt : 0;
+    ctx.save(); ctx.translate(W / 2, lerp(hy - 50, hy + 54, gs.drop) + 70 - thrown * 900); ctx.rotate(Math.sin(S.time * 40) * gs.wig * 0.05 + thrown * 5);
+    paper(C.mint, () => rr(-82, -70, 164, 140, 18));
+    ctx.strokeStyle = C.paper; ctx.lineWidth = 6; ctx.beginPath(); for (const y of [-38, 0, 38]) { ctx.moveTo(-72, y); ctx.lineTo(72, y); } ctx.stroke();
+    if (!thrown) { paper(C.skin, () => disc(-42, -70, 12), { shadow: 0 }); paper(C.skin, () => disc(42, -70, 12), { shadow: 0 }); }
+    ctx.restore();
+    pips(gs.need, gs.hits, W / 2, hy - 112);
+    if (!gs.result && gs.hits === 0) pressFinger(lerp(W / 2 + 96, W / 2, gs.drop), lerp(hy + 30, hy + 6, gs.drop), gs.vis && gs.drop > 0.6);
+  },
+};
+
+/* --- Sleep: stroke her forehead; every stroke closes her eyes a little more. The eyelids are the progress bar. --- */
+GAMES.stroke = {
+  icon: 'swipe',
+  duration: () => 5.0,
+  head: () => ({ x: W / 2, y: H * 0.42, r: 106 }),
+  init(lv) { return { lv, need: lv === 1 ? 320 : 420, dist: 0, press: null, dir: 0, blink: 0, idle: 0, result: null, rt: 0 }; },
+  down(gs, x, y) { gs.press = { x, y }; },
+  up(gs) { gs.press = null; },
+  move(gs, x, y) {
+    if (!gs.press) return;
+    const h = this.head(), p = gs.press, on = q => Math.hypot(q.x - h.x, q.y - h.y) <= h.r + 12;
+    gs.press = { x, y };
+    if (on(p) && on(gs.press)) this.rub(gs, Math.hypot(x - p.x, y - p.y), Math.sign(x - p.x));
+  },
+  key(gs, dir) { this.rub(gs, 90, dir); },
+  rub(gs, d, dir) {
+    if (gs.result || d <= 0) return;
+    gs.dist += d; gs.idle = 0;
+    if (dir && dir !== gs.dir) { if (gs.dir) { gs.blink = 1; AU.tone(330, 0.16, { type: 'sine', vol: 0.12, to: 290 }); } gs.dir = dir; }
+    if (gs.dist >= gs.need) { gs.result = 'win'; SFX.good(4); }
+  },
+  update(gs, dt) { gs.idle += dt; gs.blink = Math.max(0, gs.blink - dt * 2.2); if (gs.result) gs.rt += dt; },
+  timeout() { return 'lose'; },
+  draw(gs) {
+    const h = this.head(), p = clamp(gs.dist / gs.need, 0, 1), fy = h.y - 62;
+    ctx.fillStyle = C.night; ctx.fillRect(-20, -20, W + 40, H + 40);
+    paper('#DDE6FF', () => { ctx.beginPath(); ctx.ellipse(h.x, h.y + 20, 168, 120, 0, 0, TAU); });
+    const shut = gs.result === 'win', eye = (1 - p) * (1 - Math.sin(gs.blink * Math.PI) * 0.7);
+    baby(h.x, h.y, 2.3, shut ? 'sleep' : 'neutral', { headOnly: true, eyeOpen: eye });
+    paper(C.mint, () => rr(-20, h.y + h.r - 6, W + 40, H, 40));
+    if (shut) { const ph = (gs.rt * 0.6) % 1; ctx.globalAlpha = Math.sin(ph * Math.PI); label('z', h.x + 70 + ph * 30, h.y - 90 - ph * 50, 22 + ph * 20, C.paper); ctx.globalAlpha = 1; }
+    if (!gs.result && (p < 0.15 || gs.idle > 2.5)) {
+      dashed(() => { ctx.beginPath(); ctx.moveTo(h.x - 70, fy + 8); ctx.quadraticCurveTo(h.x, fy - 14, h.x + 70, fy + 8); });
+      chevron(h.x - 88, fy + 10, -1); chevron(h.x + 88, fy + 10, 1);
+      const u = Math.sin(S.time * 3.2), t = (u + 1) / 2;
+      finger(h.x + 70 * u, fy + 8 - 44 * t * (1 - t), 1, Math.PI - 0.3);
+    }
+  },
+};
+
+/* --- Feed: tap while her mouth is open. A miss lands on her cheek and costs nothing. --- */
+GAMES.feed = {
+  icon: 'tap',
+  duration: () => 5.5,
+  open: t => t % 1.4 >= 0.6,
+  init(lv) { return { lv, need: lv === 1 ? 3 : 4, hits: 0, t: 0, spoon: 'idle', st: 0, eat: false, mouth: 0, chomp: 0, mess: [], result: null, rt: 0 }; },
+  down(gs) {
+    if (gs.spoon !== 'idle') return;
+    gs.spoon = 'go'; gs.st = 0; gs.eat = this.open(gs.t) || this.open(gs.t + 0.15); SFX.tap();
+  },
+  update(gs, dt) {
+    gs.t += dt; gs.st += dt; if (gs.result) gs.rt += dt;
+    gs.chomp = Math.max(0, gs.chomp - dt * 5);
+    if (gs.spoon === 'go' && gs.st >= 0.18) {
+      gs.spoon = 'back'; gs.st = 0;
+      const m = this.mouth();
+      if (gs.eat) {
+        gs.hits++; gs.chomp = 1; SFX.good(gs.hits); buzz(15); burst(m.x, m.y, 6, ['#FF9F43', C.paper]);
+        if (gs.hits >= gs.need && !gs.result) gs.result = 'win';
+      } else { gs.mess.push({ x: rnd(22, 36) * (Math.random() < 0.5 ? -1 : 1), y: rnd(2, 24), r: rnd(7, 11) }); SFX.splat(); }
+    } else if (gs.spoon === 'back' && gs.st >= 0.3) gs.spoon = 'idle';
+    const want = (gs.spoon === 'go' && gs.eat) || (!gs.result && this.open(gs.t)) ? 1 : 0;
+    gs.mouth += (want - gs.mouth) * Math.min(1, dt * 16);
+  },
+  timeout() { return 'lose'; },
+  mouth: () => ({ x: W / 2, y: H * 0.3 + 19 }),
+  draw(gs) {
+    const bx = W / 2, by = H * 0.3, m = this.mouth();
+    ctx.fillStyle = '#FFE3B3'; ctx.fillRect(-20, -20, W + 40, H + 40);
+    ctx.fillStyle = '#F6CF8E'; ctx.fillRect(-20, H * 0.62, W + 40, H);
+    paper(C.tomato, () => rr(bx - 72, by - 44, 144, 176, 30));
+    const mood = gs.result === 'lose' ? 'cry' : gs.result === 'win' || gs.chomp > 0.3 ? 'happy' : 'neutral';
+    baby(bx, by, 1.05, mood, { mouthOpen: gs.mouth, sx: 1 + gs.chomp * 0.08, sy: 1 - gs.chomp * 0.06 });
+    for (const s of gs.mess) paper('#FF9F43', () => disc(bx + s.x * 1.05, by + s.y * 1.05, s.r), { shadow: 0, lw: 2 });
+    paper(C.paper, () => rr(bx - 104, by + 110, 208, 22, 11));
+    pips(gs.need, gs.hits, bx, by - 94);
+    const rest = { x: bx + 10, y: H - 250 }, bob = gs.mouth > 0.5 && gs.spoon === 'idle' ? Math.sin(S.time * 14) * 5 : 0;
+    const k = gs.spoon === 'go' ? easeInOut(gs.st / 0.18) : gs.spoon === 'back' ? 1 - easeInOut(gs.st / 0.3) : 0;
+    const sx = lerp(rest.x, m.x, k), sy = lerp(rest.y, m.y + 8, k) + bob;
+    ctx.strokeStyle = C.ink; ctx.lineWidth = 9; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(sx + 6, sy + 8); ctx.lineTo(sx + 44, sy + 84); ctx.stroke();
+    ctx.strokeStyle = '#C9CDD9'; ctx.lineWidth = 4.5; ctx.stroke();
+    paper('#C9CDD9', () => { ctx.beginPath(); ctx.ellipse(sx, sy, 17, 11, 0, 0, TAU); }, { shadow: 2 });
+    if (gs.spoon !== 'back') paper('#FF9F43', () => { ctx.beginPath(); ctx.ellipse(sx, sy - 3, 12, 7, 0, 0, TAU); }, { shadow: 0, lw: 2 });
+    hand(sx + 50, sy + 96, 0.8, -0.45, 40);
+    if (!gs.result && gs.hits === 0) pressFinger(sx + 26, sy + 46, gs.mouth > 0.5);
+  },
+};
+
+/* --- Change: drag the used diaper to the bin, then the clean one onto her. A drop anywhere else glides back. --- */
+GAMES.change = {
+  icon: 'drag',
+  duration: () => 6.0,
+  init() {
+    const by = H * 0.27, hips = { x: W / 2, y: by + 118 }, bin = { x: 74, y: H - 150 }, fresh = { x: W - 74, y: H - 150 };
+    const item = home => ({ home, x: home.x, y: home.y, ox: 0, oy: 0, ret: false });
+    return { by, hips, bin, fresh, items: [item(hips), item(fresh)], step: 0, held: false, flap: 0, kick: 0, result: null, rt: 0 };
+  },
+  target(gs) { return gs.step === 0 ? gs.bin : gs.hips; },
+  hint(gs) { return STR.games.change[gs.step === 0 ? 'hint' : 'hint2']; },
+  down(gs, x, y) {
+    const it = gs.items[gs.step];
+    if (it && Math.hypot(x - it.x, y - it.y) <= 60) { gs.held = true; it.ret = false; it.ox = it.x - x; it.oy = it.y - y; }
+  },
+  move(gs, x, y) { const it = gs.items[gs.step]; if (gs.held && it) { it.x = x + it.ox; it.y = y + it.oy; } },
+  up(gs) {
+    if (!gs.held) return;
+    gs.held = false;
+    const it = gs.items[gs.step], tg = this.target(gs);
+    if (Math.hypot(it.x - tg.x, it.y - tg.y) <= 70) this.done(gs); else it.ret = true;
+  },
+  key(gs) { this.done(gs); },
+  done(gs) {
+    if (gs.step === 0) { gs.items[0].gone = true; gs.flap = 1; SFX.pop(); buzz(15); burst(gs.bin.x, gs.bin.y - 30, 10, [C.paper, '#B8F27C'], { up: 140 }); gs.step = 1; }
+    else { const it = gs.items[1]; it.x = gs.hips.x; it.y = gs.hips.y; gs.kick = 1; SFX.good(2); buzz(20); burst(gs.hips.x, gs.hips.y, 12, [C.yolk, C.paper]); gs.step = 2; gs.result = 'win'; }
+  },
+  update(gs, dt) {
+    if (gs.result) gs.rt += dt;
+    gs.flap = Math.max(0, gs.flap - dt * 2.5); gs.kick = Math.max(0, gs.kick - dt * 1.5);
+    for (const it of gs.items) if (it.ret) {
+      it.x += (it.home.x - it.x) * Math.min(1, dt * 10); it.y += (it.home.y - it.y) * Math.min(1, dt * 10);
+      if (Math.hypot(it.home.x - it.x, it.home.y - it.y) < 1) { it.x = it.home.x; it.y = it.home.y; it.ret = false; }
+    }
+  },
+  timeout() { return 'lose'; },
+  diaper(x, y, dirty, alpha) {
+    ctx.save(); ctx.globalAlpha = alpha == null ? 1 : alpha;
+    paper(dirty ? '#E9DCC3' : C.paper, () => rr(x - 36, y - 22, 72, 46, 18));
+    if (dirty) {
+      ctx.strokeStyle = '#7BB33A'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      for (const dx of [-16, 0, 16]) { ctx.beginPath(); const w = Math.sin(S.time * 6 + dx) * 3; ctx.moveTo(x + dx, y - 30); ctx.quadraticCurveTo(x + dx + 7 + w, y - 40, x + dx, y - 50); ctx.stroke(); }
+    } else { paper(C.yolk, () => rr(x - 40, y - 18, 14, 12, 5), { shadow: 0, lw: 2 }); paper(C.yolk, () => rr(x + 26, y - 18, 14, 12, 5), { shadow: 0, lw: 2 }); }
+    ctx.restore();
+  },
+  draw(gs) {
+    ctx.fillStyle = '#BFEFE2'; ctx.fillRect(-20, -20, W + 40, H + 40);
+    paper('#FFC8D3', () => rr(W / 2 - 112, gs.by - 82, 224, 290, 32));
+    const b = gs.bin;
+    paper(C.cobalt, () => rr(b.x - 34, b.y - 30, 68, 74, 12));
+    ctx.save(); ctx.translate(b.x - 38, b.y - 30); ctx.rotate(-gs.flap * 0.9); paper(C.ink, () => rr(0, -10, 76, 12, 6), { shadow: 2 }); ctx.restore();
+    const mood = gs.result === 'lose' ? 'cry' : gs.result === 'win' ? 'happy' : 'neutral';
+    baby(W / 2, gs.by, 1, mood, { pose: 'lie', step: gs.kick * S.time * 30 });
+    const [used, clean] = gs.items;
+    if (!used.gone) this.diaper(used.x, used.y, true);
+    this.diaper(clean.x, clean.y, false, gs.step === 0 ? 0.45 : 1);
+    if (gs.result) return;
+    const it = gs.items[gs.step], tg = this.target(gs);
+    if (gs.held) { ctx.save(); ctx.translate(tg.x, tg.y); ctx.scale(1 + Math.sin(S.time * 8) * 0.08, 1 + Math.sin(S.time * 8) * 0.08); slot(0, 0, 96, 72, 20); ctx.restore(); }
+    else if (!it.ret) {
+      slot(tg.x, tg.y, 96, 72, 20);
+      const d = Math.hypot(tg.x - it.x, tg.y - it.y), ux = (tg.x - it.x) / d, uy = (tg.y - it.y) / d;
+      chevronsAlong(it.x + ux * 50, it.y + uy * 50, tg.x - ux * 54, tg.y - uy * 54);
+      dragLoop(it.x, it.y, tg.x, tg.y);
+    }
+  },
+};
+
+/* --- Stop her: tap her before she crawls to the cat's bowl. Each pick-up sends her back, a little faster. --- */
+GAMES.crawl = {
+  icon: 'tap',
+  duration: () => 5.0,
+  ground: () => H * 0.62,
+  init(lv) { const x0 = 112, bowl = W - 54; return { lv, x0, bowl, x: x0, v: (bowl - 52 - x0) / (lv === 1 ? 2.2 : 1.8), state: 'crawl', ct: 0, from: 0, picks: 0, step: 0, squash: 0, result: null, rt: 0 }; },
+  centre(gs) { return { x: gs.x - 36, y: this.ground() - 46 }; },
+  aim(gs) { return this.centre(gs); },
+  down(gs, x, y) {
+    const c = this.centre(gs);
+    if (gs.state !== 'crawl' || Math.hypot(x - c.x, y - c.y) > 70) return;
+    gs.state = 'carry'; gs.ct = 0; gs.from = gs.x; gs.picks++; gs.squash = 1; SFX.pop(); buzz(15);
+  },
+  update(gs, dt) {
+    if (gs.result) { gs.rt += dt; return; }
+    gs.squash = Math.max(0, gs.squash - dt * 4);
+    if (gs.state === 'crawl') {
+      gs.x += gs.v * dt; gs.step += dt * 9;
+      if (gs.x >= gs.bowl - 52) { gs.x = gs.bowl - 52; gs.result = 'lose'; SFX.splat(); buzz(60); S.shake = 8; }
+    } else {
+      gs.ct += dt; gs.step += dt * 26; gs.x = lerp(gs.from, gs.x0, easeInOut(gs.ct / 0.35));
+      if (gs.ct >= 0.35) { gs.state = 'crawl'; gs.v *= 1.15; SFX.good(gs.picks); }
+    }
+  },
+  timeout() { return 'win'; },
+  draw(gs) {
+    const gy = this.ground(), lift = gs.state === 'carry' ? Math.sin(clamp(gs.ct / 0.35, 0, 1) * Math.PI) * 60 : 0;
+    ctx.fillStyle = '#FFE3B3'; ctx.fillRect(-20, -20, W + 40, H + 40);
+    ctx.fillStyle = '#E9C58F'; ctx.fillRect(-20, gy, W + 40, H);
+    ctx.strokeStyle = 'rgba(27,23,48,.15)'; ctx.lineWidth = 2; ctx.beginPath(); for (let y = gy + 30; y < H; y += 34) { ctx.moveTo(-20, y); ctx.lineTo(W + 20, y); } ctx.stroke();
+    ctx.fillStyle = C.ink; ctx.fillRect(-20, gy - 2, W + 40, 3);
+    const cx = W - 22, cy = gy - 52, stare = gs.result === 'lose';                  // the cat, who has opinions
+    paper(C.ink, () => { ctx.beginPath(); ctx.ellipse(cx, cy + 22, 26, 32, 0, 0, TAU); }, { shadow: 0, noStroke: true });
+    paper(C.ink, () => disc(cx - 6, cy - 20, 20), { shadow: 0, noStroke: true });
+    ctx.fillStyle = C.ink; ctx.beginPath(); ctx.moveTo(cx - 24, cy - 28); ctx.lineTo(cx - 20, cy - 48); ctx.lineTo(cx - 8, cy - 36); ctx.moveTo(cx + 2, cy - 36); ctx.lineTo(cx + 10, cy - 48); ctx.lineTo(cx + 12, cy - 28); ctx.fill();
+    ctx.fillStyle = C.yolk; for (const ex of [-14, 2]) { ctx.beginPath(); ctx.ellipse(cx + ex, cy - 22, 4, stare ? 4 : 2, 0, 0, TAU); ctx.fill(); }
+    slot(gs.bowl, gy - 14, 92, 52, 18);
+    paper(C.cobalt, () => { ctx.beginPath(); ctx.ellipse(gs.bowl, gy - 10, 34, 13, 0, 0, Math.PI); ctx.lineTo(gs.bowl - 34, gy - 10); }, { shadow: 2 });
+    paper('#8B5A2B', () => { ctx.beginPath(); ctx.ellipse(gs.bowl, gy - 12, 26, 6, 0, 0, TAU); }, { shadow: 0, lw: 2 });
+    const s = 0.75, mood = gs.result === 'lose' ? 'happy' : gs.state === 'carry' ? 'happy' : 'neutral';
+    baby(gs.x, gy - 69 - lift, s, mood, { pose: 'crawl', step: gs.step, sx: 1 + gs.squash * 0.08, sy: 1 - gs.squash * 0.08 });
+    if (gs.result === 'lose') paper('#8B5A2B', () => disc(gs.x + 4, gy - 69 + 16, 7), { shadow: 0, lw: 2 });
+    if (gs.state === 'carry') hand(gs.x - 40, gy - 150 - lift, 0.8, Math.PI, 140);
+    const half = (gs.x0 + gs.bowl) / 2;
+    if (!gs.result && gs.state === 'crawl' && (gs.picks === 0 || gs.x > half)) { const c = this.centre(gs); pressFinger(c.x - 10, c.y - 8, (S.time * 2.5) % 1 < 0.5); }
+  },
+};
+
+/* --- Not food: swipe away whatever she is bringing to her mouth. Nothing edible ever comes, so there is no rule to guess. --- */
+GAMES.yuck = {
+  icon: 'swipe',
+  duration: () => 5.6,
+  head: () => ({ x: W / 2, y: H * 0.42 }),
+  mouth() { const h = this.head(); return { x: h.x, y: h.y + 27 }; },
+  init(lv) {
+    const kinds = lv === 1 ? ['keys', 'sock', 'remote'] : ['keys', 'sock', 'remote', 'keys'];
+    const gs = { lv, items: kinds.map((kind, i) => ({ kind, side: i % 2 ? 1 : -1, state: 'wait', t: 0, x: 0, y: 0, vx: 0, vy: 0, rot: 0 })), i: 0, gap: 0, flicked: 0, press: null, surprise: 0, result: null, rt: 0 };
+    this.update(gs, 0);                                                            // the first thing is on its way from the first frame, so the guide is too
+    return gs;
+  },
+  cur(gs) { const it = gs.items[gs.i]; return it && it.state === 'come' ? it : null; },
+  flick(gs, dx, dy) {
+    const it = this.cur(gs); if (!it || gs.result) return;
+    it.state = 'fly'; it.vx = dx * 760; it.vy = dy * 760 - 160; gs.flicked++; gs.i++; gs.gap = 0.25; gs.surprise = 1;
+    SFX.pop(); buzz(15); burst(it.x, it.y, 8, [C.paper, C.yolk]);
+    if (gs.flicked === gs.items.length) gs.result = 'win';
+  },
+  down(gs, x, y) {
+    gs.press = { x, y };
+    const it = this.cur(gs), m = this.mouth();
+    if (it && Math.hypot(x - it.x, y - it.y) <= 44) { const d = Math.hypot(it.x - m.x, it.y - m.y) || 1; this.flick(gs, (it.x - m.x) / d, (it.y - m.y) / d); }
+  },
+  move(gs, x, y) { const d = swipeFrom(gs, x, y, 40); if (d) this.flick(gs, d.x, d.y); },
+  up(gs) { gs.press = null; },
+  key(gs, dir) { this.flick(gs, dir, -0.3); },
+  update(gs, dt) {
+    if (gs.result) gs.rt += dt;
+    gs.surprise = Math.max(0, gs.surprise - dt * 2.5);
+    const m = this.mouth(), nx = gs.items[gs.i];
+    if (nx && nx.state === 'wait' && !gs.result && (gs.gap -= dt) <= 0) nx.state = 'come';
+    for (const it of gs.items) {
+      if (it.state === 'come' && !gs.result) {
+        it.t += dt; const k = Math.pow(clamp(it.t / 1.4, 0, 1), 1.15);
+        it.x = lerp(m.x + it.side * 120, m.x + it.side * 8, k); it.y = lerp(m.y + 160, m.y, k) - Math.sin(k * Math.PI) * 30; it.rot = it.side * (1 - k) * 0.6;
+        if (it.t >= 1.4) { it.state = 'eaten'; gs.result = 'lose'; SFX.lose(); buzz(60); S.shake = 8; }
+      } else if (it.state === 'fly') { it.vy += 900 * dt; it.x += it.vx * dt; it.y += it.vy * dt; it.rot += it.side * 14 * dt; }
+    }
+  },
+  timeout() { return 'win'; },
+  thing(kind, x, y, rot, k) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(k || 1, k || 1);
+    if (kind === 'keys') {
+      ctx.lineWidth = 7; ctx.strokeStyle = C.ink; disc(0, -10, 10); ctx.stroke(); ctx.lineWidth = 3.5; ctx.strokeStyle = C.yolk; disc(0, -10, 10); ctx.stroke();
+      paper(C.yolk, () => rr(-14, -2, 10, 32, 4)); paper('#C9CDD9', () => rr(4, -2, 10, 28, 4));
+    } else if (kind === 'sock') {
+      paper(C.tomato, () => { ctx.beginPath(); ctx.moveTo(-12, -24); ctx.lineTo(10, -24); ctx.lineTo(10, 8); ctx.quadraticCurveTo(10, 24, -8, 24); ctx.lineTo(-24, 24); ctx.quadraticCurveTo(-34, 14, -24, 6); ctx.lineTo(-12, 6); ctx.closePath(); });
+      ctx.strokeStyle = C.paper; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-10, -14); ctx.lineTo(8, -14); ctx.moveTo(-10, -4); ctx.lineTo(8, -4); ctx.stroke();
+    } else {
+      paper(C.ink, () => rr(-11, -28, 22, 56, 8), { shadow: 3 });
+      ctx.fillStyle = C.tomato; disc(0, -16, 4.5); ctx.fill(); ctx.fillStyle = C.paper; for (const [bx, by] of [[-4, -2], [4, -2], [-4, 8], [4, 8]]) { disc(bx, by, 2.6); ctx.fill(); }
+    }
+    ctx.restore();
+  },
+  draw(gs) {
+    const h = this.head(), m = this.mouth(), lose = gs.result === 'lose';
+    sunburst(W / 2, h.y, C.cobalt, '#4263FF', RM ? 0 : S.time * 0.15);
+    const mood = lose ? 'happy' : gs.surprise > 0.4 ? 'surprised' : 'neutral';
+    baby(h.x, h.y, 1.5, mood, { mouthOpen: lose ? 0 : 1 });
+    for (const it of gs.items) {
+      if (it.state === 'come') {
+        ctx.strokeStyle = C.ink; ctx.lineWidth = 26; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(h.x + it.side * 60, h.y + 120); ctx.lineTo(it.x, it.y + 14); ctx.stroke();
+        ctx.strokeStyle = C.skin; ctx.lineWidth = 20; ctx.stroke();
+        this.thing(it.kind, it.x, it.y, it.rot); paper(C.skin, () => disc(it.x, it.y + 14, 14), { shadow: 0 });
+      } else if (it.state === 'fly' && it.y < H + 60) this.thing(it.kind, it.x, it.y, it.rot);
+      else if (it.state === 'eaten') this.thing(it.kind, m.x + 14, m.y + 2, 0.4, 0.7);
+    }
+    const it = this.cur(gs);
+    if (!gs.result && gs.flicked === 0 && it) swipeLoop(it.x, it.y, it.side, 0, 90);
+  },
+};
+
+/* --- Stack: tap when the swaying cup is over the tower. A miss rolls away and a new cup arrives; nothing is lost. --- */
+GAMES.stack = {
+  icon: 'tap',
+  duration: () => 6.0,
+  cupH: 44,
+  init(lv) { return { lv, need: lv === 1 ? 3 : 4, hits: 0, t: 0, cup: 'hand', ct: 0, cx: W / 2, rolls: [], squash: 0, result: null, rt: 0 }; },
+  floor: () => H - 112,
+  sway(gs) { return W / 2 + 90 * Math.sin(TAU * (gs.t / 1.4 + 0.25)); },
+  top(gs) { return this.floor() - this.cupH * (1 + gs.hits); },
+  inside(gs) { return Math.abs(this.sway(gs) - W / 2) <= 34; },
+  down(gs) { if (gs.cup !== 'hand') return; gs.cup = 'drop'; gs.ct = 0; gs.cx = this.sway(gs); SFX.tap(); },
+  update(gs, dt) {
+    gs.t += dt; gs.ct += dt; if (gs.result) gs.rt += dt;
+    gs.squash = Math.max(0, gs.squash - dt * 5);
+    if (gs.cup === 'drop' && gs.ct >= 0.3) {
+      if (Math.abs(gs.cx - W / 2) <= 34) {
+        gs.hits++; gs.squash = 1; SFX.good(gs.hits); buzz(15); burst(W / 2, this.top(gs) + this.cupH, 6, [C.paper, C.yolk]);
+        if (gs.hits >= gs.need) { gs.result = 'win'; gs.cup = 'none'; } else { gs.cup = 'wait'; gs.ct = 0; }
+      } else {
+        const dir = Math.sign(gs.cx - W / 2);
+        gs.rolls.push({ x: gs.cx, y: this.top(gs), vx: dir * 170, vy: -220, rot: 0 }); SFX.miss(); gs.cup = 'wait'; gs.ct = 0;
+      }
+    } else if (gs.cup === 'wait' && gs.ct >= 0.25) gs.cup = 'hand';
+    for (const r of gs.rolls) { r.vy += 900 * dt; r.y = Math.min(this.floor(), r.y + r.vy * dt); r.x += r.vx * dt; r.rot += r.vx / 24 * dt; }
+  },
+  timeout() { return 'lose'; },
+  drawCup(x, yb, rot, glow) {
+    const c = this.cupH;
+    ctx.save(); ctx.translate(x, yb - c / 2); ctx.rotate(rot || 0);
+    paper(C.tomato, () => { ctx.beginPath(); ctx.moveTo(-24, -c / 2); ctx.lineTo(24, -c / 2); ctx.lineTo(32, c / 2); ctx.lineTo(-32, c / 2); ctx.closePath(); }, { shadow: 3 });
+    if (glow) { ctx.lineWidth = 4; ctx.strokeStyle = C.yolk; ctx.beginPath(); ctx.moveTo(-28, -c / 2 - 4); ctx.lineTo(28, -c / 2 - 4); ctx.lineTo(37, c / 2 + 4); ctx.lineTo(-37, c / 2 + 4); ctx.closePath(); ctx.stroke(); }
+    ctx.restore();
+  },
+  draw(gs) {
+    const fl = this.floor(), c = this.cupH, hy = 176, x = this.sway(gs);
+    sunburst(W / 2, H * 0.4, C.mint, '#43D0AE', RM ? 0 : S.time * 0.12);
+    ctx.fillStyle = '#BFEFE2'; ctx.fillRect(-20, fl, W + 40, H); ctx.fillStyle = C.ink; ctx.fillRect(-20, fl - 1, W + 40, 3);
+    const fall = gs.result === 'win' ? clamp((gs.rt - 0.25) * 3, 0, 1.4) : 0;
+    baby(64, fl - 67, 0.62, gs.result === 'lose' ? 'cry' : gs.result === 'win' || gs.squash > 0.3 ? 'happy' : 'neutral');
+    if (!gs.result && gs.cup !== 'none') {
+      dashed(() => rr(W / 2 - 34, hy, 68, this.top(gs) - hy, 10));
+    }
+    ctx.save(); ctx.translate(W / 2 + 32, fl); ctx.rotate(fall); ctx.translate(-W / 2 - 32, -fl);
+    for (let i = 0; i <= gs.hits; i++) this.drawCup(W / 2, fl - c * i, 0, false);
+    ctx.restore();
+    for (const r of gs.rolls) if (r.x > -60 && r.x < W + 60) this.drawCup(r.x, r.y + c / 2, r.rot);
+    if (gs.cup === 'drop') this.drawCup(gs.cx, lerp(hy + c, this.top(gs), Math.pow(clamp(gs.ct / 0.3, 0, 1), 2)), 0);
+    hand(x, hy - 46, 0.8, Math.PI, 56);
+    if (gs.cup === 'hand') this.drawCup(x, hy + c - 4, 0, this.inside(gs));
+    pips(gs.need, gs.hits, W / 2, 80);
+    if (!gs.result && gs.hits === 0) pressFinger(W - 74, fl - 70, gs.cup === 'hand' && this.inside(gs));
+  },
+};
+
+/* --- Steady: her first steps. Keep the hands under her; on her own too long, she sits down. --- */
+GAMES.steps = {
+  icon: 'drag',
+  duration: () => 5.0,
+  init(lv) {
+    const v = lv === 1 ? 90 : 130;
+    return { lv, t: 0, a1: v * 0.6 / 0.9, a2: v * 0.4 / 2.1, sg: Math.random() < 0.5 ? -1 : 1, x: W / 2, hx: W / 2, tx: W / 2, u: 0, stepT: 0, step: 0, result: null, rt: 0 };
+  },
+  bx(gs, t) { return W / 2 + gs.sg * (gs.a1 * Math.sin(0.9 * t) + gs.a2 * Math.sin(2.1 * t - Math.PI / 2) + gs.a2); },
+  waist: () => H - 110 - 99,
+  down(gs, x) { gs.tx = x; },
+  move(gs, x) { gs.tx = x; },
+  key(gs, dir) { gs.tx = clamp(gs.tx + dir * 70, 40, W - 40); },
+  update(gs, dt) {
+    if (gs.result) { gs.rt += dt; return; }
+    gs.t += dt; gs.x = this.bx(gs, gs.t);
+    gs.hx += (clamp(gs.tx, 40, W - 40) - gs.hx) * Math.min(1, dt * 22);
+    const held = Math.abs(gs.hx - gs.x) <= 60;
+    gs.u = clamp(gs.u + (held ? -dt / 0.3 : dt / 0.9), 0, 1);
+    if (held && (gs.stepT += dt) >= 0.4) { gs.stepT = 0; gs.step += Math.PI; SFX.tap(); }
+    if (gs.u >= 1) { gs.result = 'lose'; SFX.splat(); buzz(60); S.shake = 10; }
+  },
+  timeout() { return 'win'; },
+  draw(gs) {
+    const fy = H - 110, wy = this.waist(), s = 0.85, sat = gs.result === 'lose';
+    ctx.fillStyle = '#DDE6FF'; ctx.fillRect(-20, -20, W + 40, H + 40);
+    ctx.fillStyle = '#E9C58F'; ctx.fillRect(-20, fy, W + 40, H); ctx.fillStyle = C.ink; ctx.fillRect(-20, fy - 1, W + 40, 3);
+    const lean = Math.sign(gs.x - gs.hx) * gs.u * 0.45;
+    if (sat) baby(gs.x, fy - 108 * s, s, 'cry');
+    else baby(gs.x, fy - 192 * s, s, gs.result === 'win' ? 'happy' : 'neutral', { pose: 'stand', lean, step: gs.step });
+    if (!sat && gs.u > 0.02) {
+      const ty = fy - 192 * s - 76;
+      ctx.lineCap = 'round'; ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(27,23,48,.25)'; ctx.beginPath(); ctx.arc(gs.x, ty, 20, Math.PI, TAU); ctx.stroke();
+      ctx.strokeStyle = C.tomato; ctx.beginPath(); ctx.arc(gs.x, ty, 20, Math.PI, Math.PI + Math.PI * gs.u); ctx.stroke();
+    }
+    const hinting = !gs.result && Math.abs(gs.hx - gs.x) > 60;
+    if (hinting) underGuide(gs.hx, gs.x, wy);
+    hand(gs.hx - 44, wy, 0.72, 0.25, 50); hand(gs.hx + 44, wy, 0.72, -0.25, 50);
+    if (hinting) dragLoop(gs.hx, wy + 12, gs.x, wy + 12);
+  },
+};
+
+/* --- Blow: the boss. Swipe across the flame of her first birthday candle. No timer, no way to fail. --- */
+GAMES.blow = {
+  icon: 'swipe',
+  duration: () => Infinity,
+  cake: () => ({ x: W / 2, y: H * 0.56 }),
+  init() { return { f: 1, lean: 0, flick: 0, press: null, idle: 0, swiped: false, streak: 0, sdir: 1, result: null, rt: 0 }; },
+  down(gs, x, y) { gs.press = { x, y }; gs.flick = 1; },
+  up(gs) { gs.press = null; },
+  move(gs, x, y) { const d = swipeFrom(gs, x, y, 60); if (d) this.puff(gs, d.x); },
+  key(gs, dir) { this.puff(gs, dir); },
+  puff(gs, dx) {
+    if (gs.result) return;
+    gs.f -= 0.34; gs.lean = Math.sign(dx) || 1; gs.sdir = gs.lean; gs.swiped = true; gs.idle = 0; gs.streak = 1;
+    AU.noise(0.3, { type: 'bandpass', freq: 900, vol: 0.25 });
+    if (gs.f <= 0) {
+      const c = this.cake(); gs.f = 0; gs.result = 'win'; SFX.good(5); buzz([30, 40, 80]); S.shake = 10;
+      burst(c.x, c.y - 110, 40, [C.yolk, C.tomato, C.cobalt, C.mint, C.paper], { up: 260, v1: 360, life: 1.6 });
+    }
+  },
+  update(gs, dt) {
+    gs.flick = Math.max(0, gs.flick - dt * 4); gs.streak = Math.max(0, gs.streak - dt * 3); gs.lean *= Math.max(0, 1 - dt * 3);
+    if (gs.result) { gs.rt += dt; return; }
+    gs.idle += dt;
+    if (gs.idle > 1) gs.f = Math.min(1, gs.f + 0.08 * dt);                           // grows back only after a pause, so steady swiping always wins
+  },
+  draw(gs) {
+    const c = this.cake(), win = gs.result === 'win', top = c.y - 40, len = 70;
+    sunburst(W / 2, H * 0.4, C.yolk, '#FFD566', RM ? 0 : S.time * 0.2);
+    ctx.fillStyle = C.cobalt; ctx.fillRect(-20, c.y + 64, W + 40, H);
+    baby(c.x, top - 156, 0.9, win ? 'happy' : 'surprised', { onesie: C.tomato });
+    if (win) { const k = Math.abs(Math.sin(gs.rt * 14)) * 10; paper(C.skin, () => disc(c.x - 52 - k, top - 70, 11), { shadow: 0 }); paper(C.skin, () => disc(c.x + 52 + k, top - 70, 11), { shadow: 0 }); }
+    paper(C.paper, () => rr(c.x - 130, c.y + 56, 260, 18, 9));
+    paper(C.cheek, () => rr(c.x - 96, top, 192, 104, 18));
+    paper(C.paper, () => { ctx.beginPath(); ctx.moveTo(c.x - 96, top + 30); for (let i = 0; i <= 8; i++) ctx.quadraticCurveTo(c.x - 96 + i * 24 - 12, top + (i % 2 ? 44 : 30), c.x - 96 + i * 24, top + 30); ctx.lineTo(c.x + 96, top + 10); ctx.quadraticCurveTo(c.x + 96, top, c.x + 80, top); ctx.lineTo(c.x - 80, top); ctx.quadraticCurveTo(c.x - 96, top, c.x - 96, top + 10); ctx.closePath(); }, { shadow: 0 });
+    const p = S.phase === 'command' ? easeInOut(clamp(S.t / S.dur, 0, 1)) : 1;           // the round's candle climbs onto the cake
+    ctx.save(); ctx.translate(lerp(30, c.x, p), lerp(H - 38, top, p)); ctx.rotate(lerp(Math.PI / 2, 0, p));
+    ctx.rotate(-Math.PI / 2); wax(0, -8, len, 16, C.cobalt); ctx.rotate(Math.PI / 2);
+    ctx.strokeStyle = C.ink; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(0, -len); ctx.lineTo(0, -len - 6); ctx.stroke();
+    if (!win) flame(0, -len - 5, (0.35 + 0.65 * gs.f) * (1 + Math.sin(S.time * 15) * 0.08 + gs.flick * Math.sin(S.time * 60) * 0.2), C.yolk, gs.lean * 0.6);
+    ctx.restore();
+    const fy = top - len - 18;
+    if (win) { ctx.strokeStyle = 'rgba(255,248,236,.8)'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(c.x, top - len - 6); for (let i = 1; i <= 4; i++) ctx.quadraticCurveTo(c.x + (i % 2 ? 10 : -10), top - len - 6 - i * 14 + 7, c.x, top - len - 6 - i * 14 - gs.rt * 20); ctx.stroke(); }
+    if (gs.streak > 0) { ctx.globalAlpha = gs.streak; ctx.strokeStyle = C.paper; ctx.lineWidth = 4; ctx.lineCap = 'round'; for (const dy of [-14, 0, 14]) { const x0 = c.x - gs.sdir * 120 * gs.streak; ctx.beginPath(); ctx.moveTo(x0, fy + dy); ctx.lineTo(x0 + gs.sdir * 70, fy + dy); ctx.stroke(); } ctx.globalAlpha = 1; }
+    if (!gs.result && S.phase === 'play' && (!gs.swiped || gs.idle > 2.5)) swipeLoop(c.x, fy, 1, 0, 150);
   },
 };
 
 /* ============================ SHELL ============================ */
 function setPhase(p, dur) { S.phase = p; S.t = 0; S.dur = dur || 0; }
 function startRun(practiceId, retry) {
-  S.practiceId = practiceId || null; S.practice = !!practiceId;
+  S.menu = null; S.practiceId = practiceId || null; S.practice = !!practiceId;
   S.rounds = practiceId ? [{ g: practiceId, lv: 1, sp: 1 }, { g: practiceId, lv: 2, sp: 1.25 }, { g: practiceId, lv: 2, sp: 1.45 }] : ROUNDS;
   S.r = 0; S.results = []; S.skipped = false; P.length = 0;
   S.tries = retry ? S.tries + 1 : 1;
@@ -501,9 +1053,13 @@ function enterVerdict() {
 function enterFail() { MUSIC.stop(); SFX.lose(); setPhase('fail'); }
 function nextRound() { S.r++; if (S.r < S.rounds.length) enterMonth(); else enterResult(); }
 function enterResult() { MUSIC.stop(); if (!S.skipped) SFX.fanfare(); setPhase('result'); }
-function skipToInvite() { S.skipped = true; S.practice = false; S.rounds = ROUNDS; S.results = []; enterResult(); }
+function skipToInvite() { S.menu = null; S.skipped = true; S.practice = false; S.rounds = ROUNDS; S.results = []; enterResult(); }
 function goTitle() { MUSIC.stop(); P.length = 0; setPhase('title'); }
 
+function timeLeft() {   // 1 to 0 across the round, frozen once the round is decided
+  if (S.phase === 'command') return 1;
+  return S.resolveAt != null ? S.frozen : clamp(1 - S.t / S.dur, 0, 1);
+}
 function update(dt) {
   MUSIC.tick(); stepParticles(dt); S.shake = Math.max(0, S.shake - dt * 40);
   if (S.phase === 'month') { if (S.t >= S.dur) enterCommand(); }
@@ -514,7 +1070,8 @@ function update(dt) {
     if (!gs.result && S.t >= S.dur) gs.result = S.game.timeout(gs);
     if (gs.result) {
       if (S.resolveAt == null) { S.resolveAt = S.t; S.frozen = clamp(1 - S.t / S.dur, 0, 1); }
-      if (gs.result === 'win') { if (S.t - S.resolveAt >= T.resolve) enterVerdict(); }
+      if (gs.result === 'win' && !isFinite(S.dur)) { if (S.t - S.resolveAt >= T.boss) { S.results.push(true); nextRound(); } }   // the boss goes straight on
+      else if (gs.result === 'win') { if (S.t - S.resolveAt >= T.resolve) enterVerdict(); }
       else if (S.t - S.resolveAt >= T.failDelay) enterFail();
     } else {
       const left = S.dur - S.t;
@@ -556,27 +1113,58 @@ function muteButton() {
   else { ctx.strokeStyle = C.ink; ctx.beginPath(); ctx.arc(x + 2, y, 6, -0.9, 0.9); ctx.stroke(); ctx.beginPath(); ctx.arc(x + 2, y, 10.5, -0.8, 0.8); ctx.stroke(); }
 }
 
+/* ---- the small menu, top left: practice and the way out to the invitation, there for whoever looks ---- */
+function menuButton() {
+  const x = 34, y = 36;
+  HOT.push({ id: 'menu', x: x - 22, y: y - 22, w: 44, h: 44, fn: () => { S.menu = S.menu ? null : 'main'; } });
+  paper(C.paper, () => disc(x, y, 18), { shadow: 3 });
+  ctx.strokeStyle = C.ink; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath();
+  for (const dy of [-6, 0, 6]) { ctx.moveTo(x - 8, y + dy); ctx.lineTo(x + 8, y + dy); } ctx.stroke();
+}
+function drawMenu() {
+  if (!S.menu) return;
+  HOT.push({ id: 'menu-bg', x: -20, y: -20, w: W + 40, h: H + 40, fn: () => { S.menu = null; } });
+  ctx.fillStyle = 'rgba(27,23,48,.45)'; ctx.fillRect(-20, -20, W + 40, H + 40);
+  if (S.menu === 'main') {
+    const cx = 134;
+    paper(C.paper, () => rr(16, 62, 236, 110, 16), { shadow: 5 });
+    chip('m-practice', STR.practice, cx, 92, C.yolk, C.ink, () => { S.menu = 'practice'; }, 14, 34);
+    chip('m-skip', STR.skip, cx, 140, C.ink, C.paper, skipToInvite, 13, 30);
+  } else {
+    const ids = [...new Set(ROUNDS.map(r => r.g))], rows = Math.ceil(ids.length / 3), top = 62, h = 56 + rows * 44;
+    paper(C.paper, () => rr(16, top, W - 32, h, 16), { shadow: 5 });
+    label(STR.practice, W / 2, top + 26, 15, C.ink, { body: true, maxW: W - 60 });
+    ids.forEach((id, i) => chip('p-' + id, STR.games[id].name, W / 2 + (i % 3 - 1) * 104, top + 66 + Math.floor(i / 3) * 44, C.yolk, C.ink, () => startRun(id), 13, 32));
+  }
+  menuButton();
+}
+
 /* ---- the candle that times every round ---- */
 function drawCandle(frac) {
   const x0 = 30, y = H - 46, h = 16, len = 16 + (W - 60 - 34) * frac, low = frac < 0.3;
   paper(C.paper, () => rr(x0 - 12, y - 5, 16, h + 10, 6), { shadow: 3 });
+  wax(x0, y, len, h, low ? C.tomato : C.cobalt);
+  const fx = x0 + len + 5;
+  ctx.strokeStyle = C.ink; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x0 + len, y + h / 2); ctx.quadraticCurveTo(fx, y + h / 2, fx, y + 1); ctx.stroke();
+  if (frac > 0.001) flame(fx, y, 1 + Math.sin(S.time * (low ? 40 : 15)) * 0.1 + (low ? 0.2 : 0), low ? C.tomato : C.yolk, 0);
+}
+function wax(x0, y, len, h, col) {   // the candle's striped body, lying along x
   paper(C.paper, () => rr(x0, y, len, h, 8), { shadow: 3 });
-  ctx.save(); rr(x0, y, len, h, 8); ctx.clip(); ctx.strokeStyle = low ? C.tomato : C.cobalt; ctx.lineWidth = 7;
+  ctx.save(); rr(x0, y, len, h, 8); ctx.clip(); ctx.strokeStyle = col; ctx.lineWidth = 7;
   for (let sx = x0 - 20; sx < x0 + len + 20; sx += 20) { ctx.beginPath(); ctx.moveTo(sx, y + h + 3); ctx.lineTo(sx + 14, y - 3); ctx.stroke(); }
   ctx.restore();
   rr(x0, y, len, h, 8); ctx.lineWidth = 3; ctx.strokeStyle = C.ink; ctx.stroke();
-  const fx = x0 + len + 5, fl = 1 + Math.sin(S.time * (low ? 40 : 15)) * 0.1 + (low ? 0.2 : 0);
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x0 + len, y + h / 2); ctx.quadraticCurveTo(fx, y + h / 2, fx, y + 1); ctx.stroke();
-  if (frac > 0.001) {
-    ctx.save(); ctx.translate(fx, y); ctx.scale(fl, fl);
-    ctx.beginPath(); ctx.moveTo(0, -24); ctx.quadraticCurveTo(12, -9, 7, -1); ctx.quadraticCurveTo(0, 5, -7, -1); ctx.quadraticCurveTo(-12, -9, 0, -24); ctx.closePath();
-    ctx.fillStyle = low ? C.tomato : C.yolk; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = C.ink; ctx.stroke();
-    ctx.beginPath(); ctx.ellipse(0, -5, 3.2, 5, 0, 0, TAU); ctx.fillStyle = C.paper; ctx.fill();
-    ctx.restore();
-  }
+}
+function flame(x, y, k, fill, lean) {
+  if (k <= 0.01) return;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(lean || 0); ctx.scale(k, k);
+  ctx.beginPath(); ctx.moveTo(0, -24); ctx.quadraticCurveTo(12, -9, 7, -1); ctx.quadraticCurveTo(0, 5, -7, -1); ctx.quadraticCurveTo(-12, -9, 0, -24); ctx.closePath();
+  ctx.fillStyle = fill; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = C.ink; ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(0, -5, 3.2, 5, 0, 0, TAU); ctx.fillStyle = C.paper; ctx.fill();
+  ctx.restore();
 }
 function drawHint() {
-  const str = STR.games[S.gid].hint, size = fitSize(str, 16, W - 120, true);
+  const str = S.game.hint ? S.game.hint(S.gs) : STR.games[S.gid].hint, size = fitSize(str, 16, W - 120, true);
   setFont(size, true); const w = ctx.measureText(str).width + 28;
   paper(C.ink, () => rr(W / 2 - w / 2, 20, w, 32, 16), { shadow: 0, noStroke: true });
   label(str, W / 2, 37, size, C.paper, { body: true });
@@ -600,7 +1188,7 @@ function drawFail() {
   const g = STR.games[S.gid], cx = W / 2, cw = W - 44, tw = cw - 44, k = easeOutBack(S.t / 0.22);
   ctx.fillStyle = `rgba(27,23,48,${0.55 * clamp(S.t / 0.15, 0, 1)})`; ctx.fillRect(-20, -20, W + 40, H + 40);
   const why = wrap(g.why, 18, tw, true, 900), fix = wrap(g.fix, 15.5, tw, true, 700);
-  const yBtn = 92 + why.length * 24 + 4 + fix.length * 21 + 26, yNote = yBtn + 40, ySkip = yNote + 30, ch = ySkip + 31;
+  const yBtn = 92 + why.length * 24 + 4 + fix.length * 21 + 26, yNote = yBtn + 40, ch = yNote + 26;
   const top = Math.max(64, H * 0.47 - ch / 2);
   ctx.save(); ctx.translate(cx, top + ch / 2); ctx.scale(k, k); ctx.translate(-cx, -(top + ch / 2));
   paper(C.paper, () => rr(cx - cw / 2, top, cw, ch, 20), { shadow: 7 });
@@ -616,19 +1204,20 @@ function drawFail() {
   const mark = HOT.length;
   chip('retry', STR.retry, cx, top + yBtn, C.yolk, C.ink, restart, 20, 48);
   label(STR.retryNote, cx, top + yNote, 12, 'rgba(27,23,48,.6)', { body: true, weight: 700, maxW: tw });
-  chip('skip', STR.skip, cx, top + ySkip, C.ink, C.paper, skipToInvite, 13, 30);
-  if (S.t < 0.35) HOT.length = mark;                                               // a tap still in flight from the round cannot press these
   ctx.restore();
+  menuButton();
+  if (S.t < 0.35) HOT.length = mark;                                               // a tap still in flight from the round cannot press these
 }
 function drawDots(cy) {
-  const n = S.rounds.length, r = 11, gap = 10; let x = W / 2 - (n * r * 2 + (n - 1) * gap) / 2 + r;
+  const n = S.rounds.length, k = Math.min(1, (W - 40) / (n * 22 + (n - 1) * 10)), r = 11 * k, gap = 10 * k, m = k;
+  let x = W / 2 - (n * r * 2 + (n - 1) * gap) / 2 + r;
   for (let i = 0; i < n; i++, x += r * 2 + gap) {
     const done = i < S.results.length, cur = i === S.results.length && S.phase !== 'result';
     if (done) {
       const win = S.results[i], px = x;
       paper(win ? C.mint : C.tomato, () => disc(px, cy, r), { shadow: 2, lw: 2.5 });
       ctx.strokeStyle = C.paper; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath();
-      if (win) { ctx.moveTo(x - 5, cy); ctx.lineTo(x - 1.5, cy + 4); ctx.lineTo(x + 5.5, cy - 4); } else { ctx.moveTo(x - 4, cy - 4); ctx.lineTo(x + 4, cy + 4); ctx.moveTo(x + 4, cy - 4); ctx.lineTo(x - 4, cy + 4); }
+      if (win) { ctx.moveTo(x - 5 * m, cy); ctx.lineTo(x - 1.5 * m, cy + 4 * m); ctx.lineTo(x + 5.5 * m, cy - 4 * m); } else { ctx.moveTo(x - 4 * m, cy - 4 * m); ctx.lineTo(x + 4 * m, cy + 4 * m); ctx.moveTo(x + 4 * m, cy - 4 * m); ctx.lineTo(x - 4 * m, cy + 4 * m); }
       ctx.stroke();
     } else if (cur) { const px = x, k = 1 + Math.sin(S.time * 10) * 0.12; paper(C.paper, () => disc(px, cy, r * k), { shadow: 2, lw: 2.5 }); }
     else { ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(27,23,48,.45)'; disc(x, cy, r - 1); ctx.stroke(); }
@@ -644,19 +1233,15 @@ function bigWord(str, x, y, size, rot) {
 
 function drawTitle() {
   sunburst(W / 2, H * 0.5, C.cobalt, '#4263FF', RM ? 0 : S.time * 0.12);
-  const ps = fitSize(STR.proto, 13, W - 130, true, 700); setFont(ps, true, 700); const pw = ctx.measureText(STR.proto).width + 24;
-  paper(C.ink, () => rr(W / 2 - pw / 2, 22, pw, 28, 14), { shadow: 0, noStroke: true }); label(STR.proto, W / 2, 37, ps, C.paper, { body: true, weight: 700 });
-  bigWord(STR.title1, W / 2 - 22, H * 0.165, 84, -0.07);
-  bigWord(STR.title2, W / 2 + 26, H * 0.165 + 74, 84, -0.07);
-  sticker(STR.subtitle, W / 2 + 34, H * 0.165 + 138, 22, C.yolk, C.ink, 0.04, W - 80);
-  const by = H * 0.54 + (RM ? 0 : Math.sin(S.time * 2.4) * 4), blink = (S.time % 3.2) > 3.0;
+  const ty = H * 0.15, sy = ty + 138, by0 = Math.max(H * 0.54, sy + 112), start = Math.max(H * 0.775, by0 + 150);   // stacked from the top, so short screens do not overlap
+  bigWord(STR.title1, W / 2 - 22, ty, 84, -0.07);
+  bigWord(STR.title2, W / 2 + 26, ty + 74, 84, -0.07);
+  sticker(STR.subtitle, W / 2 + 34, sy, 22, C.yolk, C.ink, 0.04, W - 80);
+  const by = by0 + (RM ? 0 : Math.sin(S.time * 2.4) * 4), blink = (S.time % 3.2) > 3.0;
   baby(W / 2, by, 1, blink ? 'happy' : 'neutral', { onesie: C.tomato });
   partyHat(W / 2 + 8, by - 40, 0.9);
-  sticker(STR.start, W / 2, H * 0.775, 30 * (1 + (RM ? 0 : Math.sin(S.time * 5) * 0.04)), C.paper, C.ink, -0.03, W - 80);
-  label(STR.practice, W / 2, H - 104, 13, C.paper, { body: true, weight: 700, maxW: W - 40 });
-  chipRow(['burp', 'shhh', 'catch'].map(id => ({ id: 'p-' + id, str: STR.games[id].name, fn: () => startRun(id) })), H - 74, C.yolk, C.ink, 15);
-  chip('skip', STR.skip, W / 2, H - 30, C.ink, C.paper, skipToInvite, 13, 30);
-  muteButton();
+  sticker(STR.start, W / 2, start, 30 * (1 + (RM ? 0 : Math.sin(S.time * 5) * 0.04)), C.paper, C.ink, -0.03, W - 80);
+  menuButton(); muteButton();
 }
 function drawMonth() {
   sunburst(W / 2, H * 0.4, C.yolk, '#FFD566', RM ? 0 : S.time * 0.3);
@@ -667,9 +1252,8 @@ function drawMonth() {
   ctx.restore();
   sticker(S.practice ? STR.games[S.rounds[S.r].g].name : (STR.monthTag[S.r] || ''), W / 2, H * 0.55, 26, C.paper, C.ink, -0.03, W - 60);
   if (S.faster) { const k = easeOutBack((S.t - 0.4) / 0.2); if (S.t > 0.4) sticker(STR.faster, W / 2, H * 0.69, 54 * k, C.tomato, C.paper, 0.07 + (RM ? 0 : Math.sin(S.time * 30) * 0.02), W - 50); }
-  drawDots(H - 92);
-  chip('skip', STR.skip, W / 2, H - 38, C.ink, C.paper, skipToInvite, 13, 30);
-  muteButton();
+  drawDots(H - 60);
+  menuButton(); muteButton();
 }
 function drawResult() {
   sunburst(W / 2, H * 0.3, C.mint, '#43D0AE', RM ? 0 : S.time * 0.1);
@@ -701,14 +1285,14 @@ function render() {
   else if (S.phase === 'result') drawResult();
   else {
     S.game.draw(S.gs);
-    const frac = S.phase === 'command' ? 1 : S.resolveAt != null ? S.frozen : clamp(1 - S.t / S.dur, 0, 1);
-    drawCandle(frac);
+    if (isFinite(S.game.duration(S.rounds[S.r].lv))) drawCandle(timeLeft());
     if (S.phase === 'command') drawCommand();
     else if (S.phase === 'verdict') drawVerdict();
     else if (S.phase === 'fail') drawFail();
     else drawHint();
   }
   drawParticles();
+  drawMenu();
   ctx.restore();
 }
 
@@ -724,20 +1308,25 @@ cv.addEventListener('pointerdown', e => {
 cv.addEventListener('pointermove', e => { if (playing() && S.game.move) { const p = pos(e); S.game.move(S.gs, p.x, p.y); } });
 cv.addEventListener('pointerup', e => {
   AU.unlock();
-  const b = hitTest(pos(e)), was = pressed; pressed = null;
+  const p = pos(e), b = hitTest(p), was = pressed; pressed = null;
+  if (playing() && S.game.up) S.game.up(S.gs, p.x, p.y);
   if (b && b.id === was) { SFX.tap(); b.fn(); }
   else if (!was && S.phase === 'title' && S.t > 0.25) startRun();
 });
-cv.addEventListener('pointercancel', () => { pressed = null; });
+cv.addEventListener('pointercancel', () => { pressed = null; if (playing() && S.game.up) S.game.up(S.gs); });
 cv.addEventListener('click', () => AU.unlock());
 cv.addEventListener('contextmenu', e => e.preventDefault());
 window.addEventListener('keydown', e => {
   if (e.repeat) return;
   if (e.code === 'Space' || e.code === 'Enter') {
     e.preventDefault(); AU.unlock();
-    if (S.phase === 'title' || S.phase === 'result') startRun();
+    if (S.menu) S.menu = null;
+    else if (S.phase === 'title' || S.phase === 'result') startRun();
     else if (S.phase === 'fail') { if (S.t > 0.35) restart(); }
-    else if (playing() && S.game.down) S.game.down(S.gs, S.gs.tx != null ? S.gs.tx : W / 2, H / 2);
+    else if (playing() && S.game.down) {
+      const a = S.game.aim ? S.game.aim(S.gs) : { x: S.gs.tx != null ? S.gs.tx : W / 2, y: H / 2 };
+      S.game.down(S.gs, a.x, a.y); if (S.game.up) S.game.up(S.gs, a.x, a.y);
+    }
   } else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
     if (playing() && S.game.key) { e.preventDefault(); S.game.key(S.gs, e.code === 'ArrowLeft' ? -1 : 1); }
   } else if (e.code === 'KeyM') AU.setMuted(!AU.muted);
@@ -754,8 +1343,9 @@ resize();
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
-  S.time += dt; S.t += dt;
-  update(dt); render();
+  S.time += dt;
+  if (!S.menu) { S.t += dt; update(dt); }                                          // an open menu pauses the month cards
+  render();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
