@@ -13,12 +13,14 @@ let STR, LANG;
 function setLang(code) {
   LANG = LANGS[code] ? code : 'en'; STR = overlay(LANGS.en.texts, LANGS[LANG].texts);
   document.documentElement.lang = LANG;
-  try { localStorage.setItem('fym.lang', LANG); } catch (e) {}
 }
-function initialLang() {
-  let saved = null; try { saved = localStorage.getItem('fym.lang'); } catch (e) {}
-  const browser = (navigator.languages || [navigator.language || '']).map(l => l.slice(0, 2)).find(l => LANGS[l]);
-  return saved && LANGS[saved] ? saved : browser || (LANGS.cs ? 'cs' : 'en');
+function chooseLang(code) {   // a flag tap: remembered on this device
+  setLang(code);
+  try { localStorage.setItem('fym.langChosen', LANG); } catch (e) {}
+}
+function initialLang() {   // Czech, unless this device picked a flag before
+  let saved = null; try { saved = localStorage.getItem('fym.langChosen'); } catch (e) {}
+  return saved && LANGS[saved] ? saved : 'cs';
 }
 setLang(initialLang());
 
@@ -1151,7 +1153,7 @@ function langFlags() {
   let x = W / 2 - (LANG_CODES.length * w + (LANG_CODES.length - 1) * gap) / 2;
   for (const code of LANG_CODES) {
     const on = code === LANG, x0 = x, lift = on ? 0 : 2;
-    HOT.push({ id: 'lang-' + code, x: x0 - 6, y: y - h / 2 - 8, w: w + 12, h: h + 16, fn: () => setLang(code) });
+    HOT.push({ id: 'lang-' + code, x: x0 - 6, y: y - h / 2 - 8, w: w + 12, h: h + 16, fn: () => chooseLang(code) });
     ctx.save(); ctx.translate(x0, y - h / 2 + lift); if (!on) ctx.globalAlpha = 0.55;
     paper(C.ink, () => rr(-2, -2, w + 4, h + 4, 5), { shadow: on ? 3 : 0, noStroke: true });
     ctx.save(); rr(0, 0, w, h, 3); ctx.clip(); (FLAGS[code] || (() => { ctx.fillStyle = C.paper; ctx.fillRect(0, 0, w, h); label(code.toUpperCase(), w / 2, h / 2, 12, C.ink, { body: true }); }))(w, h); ctx.restore();

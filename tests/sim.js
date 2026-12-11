@@ -107,7 +107,11 @@ window.__check = (() => {
 
   function languages() {   // every language: the flag switches it, every key resolves, every game draws in it
     const out = [], keys = o => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' && !Array.isArray(v) ? keys(v).map(s => k + '.' + s) : [k]));
-    const was = LANG;
+    const was = LANG, saved = localStorage.getItem('fym.langChosen');
+    localStorage.removeItem('fym.langChosen'); localStorage.setItem('fym.lang', 'en');
+    const fresh = initialLang();
+    out.push({ name: 'lang: a device that never tapped a flag starts in Czech', ok: fresh === 'cs', want: 'cs', got: fresh });
+    localStorage.removeItem('fym.lang'); if (saved) localStorage.setItem('fym.langChosen', saved);
     for (const code of LANG_CODES) {
       goTitle(); render();
       const flag = HOT.find(b => b.id === 'lang-' + code);

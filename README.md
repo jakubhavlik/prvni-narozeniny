@@ -30,7 +30,7 @@ The same shape as `year-one`.
 4. **The way out is there, but quiet.** "Skip to the invitation" sits in the small menu at the top left of the title, the month cards and the failure dialog. Guests should play, so nothing on screen invites skipping.
 5. **It works with the sound off.** Nothing is communicated by sound alone, and iPhones give web pages no vibration.
 6. **One gesture per game:** tap, keep still, drag or swipe. No sensors and no microphone.
-7. **All text lives in `js/lang`.** One file per language, picked with the flags on the title and remembered per device; the first visit follows the browser language. A key missing from a language falls back to English. The Czech in `cs.js` is a draft written by Fable from the English; the owners read it and rewrite what does not sound like them.
+7. **All text lives in `js/lang`.** One file per language, picked with the flags on the title and remembered per device once a flag is tapped; until then the game is in Czech. A key missing from a language falls back to English. The Czech in `cs.js` is a draft written by Fable from the English; the owners read it and rewrite what does not sound like them.
 
 ## The twelve games
 

@@ -36,7 +36,7 @@ async function session(width, height, port) {
   const send = (method, params = {}) => new Promise((ok, ko) => { const i = ++id; pending.set(i, r => (r.error ? ko(new Error(method + ': ' + r.error.message)) : ok(r.result))); ws.send(JSON.stringify({ id: i, method, params })); });
   await send('Page.enable'); await send('Runtime.enable'); await send('Log.enable');
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true });
-  const lang = process.env.FYM_LANG ? `localStorage.setItem('fym.lang', ${JSON.stringify(process.env.FYM_LANG)});` : '';
+  const lang = process.env.FYM_LANG ? `localStorage.setItem('fym.langChosen', ${JSON.stringify(process.env.FYM_LANG)});` : '';
   await send('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('fym.muted', '1'); ${lang} } catch (e) {}` });
   const loaded = new Promise(r => waiters.push(r));
   await send('Page.navigate', { url: 'file://' + join(root, 'index.html') });
