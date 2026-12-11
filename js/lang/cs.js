@@ -46,7 +46,7 @@
     madeIt: 'Povedlo se!',
     tries: 'Na {n}. pokus',
     skipped: 'Bez hraní',
-    inviteTitle: 'Zveme tě',
+    inviteTitle: 'Pozvánka',
     invite: ['[Jméno] slaví první narozeniny', '[Datum] od [čas]', '[Místo]'],
     inviteNote: 'Nanečisto. Mapa a potvrzení účasti až ve 4. fázi.',
     again: 'Ještě jednou',
