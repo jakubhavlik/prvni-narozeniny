@@ -72,8 +72,8 @@ The slice plays Burp, Shhh, Catch twice. In the full version each game appears o
 
 Live on `stazinka-pozvanka.developing.party`, set up like `year-one`: an assets-only Cloudflare Worker, `stazinka-pozvanka-prvni-narozeniny`, uploaded by hand with `cf deploy` and a custom domain on the `developing.party` zone. There are no Workers Builds, so a push does not deploy.
 
-`cf deploy` names the Worker after the current directory and writes `.cloudflare/` there. Deploy from a staging folder with only the site files, so this README stays private:
+`cloudflare.config.ts` holds the Worker name, the domain and `workersDev: false`. Every deploy applies it, so always deploy with it. Deploy from a staging folder with only the site files, so this README stays private:
 
 ```bash
-s=$(mktemp -d)/stazinka-pozvanka-prvni-narozeniny && mkdir -p "$s/site" && cp -R index.html css js "$s/site" && (cd "$s" && cf deploy site)
+s=$(mktemp -d) && mkdir "$s/site" && cp cloudflare.config.ts "$s" && cp -R index.html css js "$s/site" && (cd "$s" && cf deploy site)
 ```
