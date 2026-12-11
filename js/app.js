@@ -1,6 +1,26 @@
 'use strict';
 
-const STR = CONFIG.texts, ROUNDS = CONFIG.rounds, T = CONFIG.timings, BASE_BPM = CONFIG.baseBpm;
+const ROUNDS = CONFIG.rounds, T = CONFIG.timings, BASE_BPM = CONFIG.baseBpm;
+
+/* ============================ LANGUAGE ============================
+   One file per language in js/lang. The chosen one is laid over English, so a missing key shows English, never a blank. */
+const LANG_CODES = Object.keys(window.LANGS);
+const overlay = (base, over) => {
+  if (Array.isArray(base) || typeof base !== 'object') return over === undefined ? base : over;
+  const out = {}; for (const k of Object.keys(base)) out[k] = overlay(base[k], over && over[k]); return out;
+};
+let STR, LANG;
+function setLang(code) {
+  LANG = LANGS[code] ? code : 'en'; STR = overlay(LANGS.en.texts, LANGS[LANG].texts);
+  document.documentElement.lang = LANG;
+  try { localStorage.setItem('fym.lang', LANG); } catch (e) {}
+}
+function initialLang() {
+  let saved = null; try { saved = localStorage.getItem('fym.lang'); } catch (e) {}
+  const browser = (navigator.languages || [navigator.language || '']).map(l => l.slice(0, 2)).find(l => LANGS[l]);
+  return saved && LANGS[saved] ? saved : browser || (LANGS.cs ? 'cs' : 'en');
+}
+setLang(initialLang());
 
 /* ============================ SETUP ============================ */
 const cv = document.getElementById('game'), ctx = cv.getContext('2d');
@@ -1113,6 +1133,35 @@ function muteButton() {
   else { ctx.strokeStyle = C.ink; ctx.beginPath(); ctx.arc(x + 2, y, 6, -0.9, 0.9); ctx.stroke(); ctx.beginPath(); ctx.arc(x + 2, y, 10.5, -0.8, 0.8); ctx.stroke(); }
 }
 
+/* ---- language flags on the title, drawn so they look the same on every system (Windows has no emoji flags) ---- */
+const FLAGS = {
+  cs(w, h) {
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, w, h / 2); ctx.fillStyle = '#D7141A'; ctx.fillRect(0, h / 2, w, h / 2);
+    ctx.fillStyle = '#11457E'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(w / 2, h / 2); ctx.lineTo(0, h); ctx.closePath(); ctx.fill();
+  },
+  en(w, h) {
+    ctx.fillStyle = '#012169'; ctx.fillRect(0, 0, w, h);
+    ctx.lineCap = 'butt';
+    for (const [lw, col] of [[h * 0.3, '#FFFFFF'], [h * 0.1, '#C8102E']]) { ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(w, h); ctx.moveTo(w, 0); ctx.lineTo(0, h); ctx.stroke(); }
+    for (const [lw, col] of [[h * 0.42, '#FFFFFF'], [h * 0.24, '#C8102E']]) { ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(w / 2, 0); ctx.lineTo(w / 2, h); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke(); }
+  },
+};
+function langFlags() {
+  if (LANG_CODES.length < 2) return;
+  const w = 34, h = 23, gap = 14, y = 36;
+  let x = W / 2 - (LANG_CODES.length * w + (LANG_CODES.length - 1) * gap) / 2;
+  for (const code of LANG_CODES) {
+    const on = code === LANG, x0 = x, lift = on ? 0 : 2;
+    HOT.push({ id: 'lang-' + code, x: x0 - 6, y: y - h / 2 - 8, w: w + 12, h: h + 16, fn: () => setLang(code) });
+    ctx.save(); ctx.translate(x0, y - h / 2 + lift); if (!on) ctx.globalAlpha = 0.55;
+    paper(C.ink, () => rr(-2, -2, w + 4, h + 4, 5), { shadow: on ? 3 : 0, noStroke: true });
+    ctx.save(); rr(0, 0, w, h, 3); ctx.clip(); (FLAGS[code] || (() => { ctx.fillStyle = C.paper; ctx.fillRect(0, 0, w, h); label(code.toUpperCase(), w / 2, h / 2, 12, C.ink, { body: true }); }))(w, h); ctx.restore();
+    if (on) { ctx.lineWidth = 3; ctx.strokeStyle = C.yolk; rr(-4, -4, w + 8, h + 8, 6); ctx.stroke(); }
+    ctx.restore();
+    x += w + gap;
+  }
+}
+
 /* ---- the small menu, top left: practice and the way out to the invitation, there for whoever looks ---- */
 function menuButton() {
   const x = 34, y = 36;
@@ -1233,7 +1282,7 @@ function bigWord(str, x, y, size, rot) {
 
 function drawTitle() {
   sunburst(W / 2, H * 0.5, C.cobalt, '#4263FF', RM ? 0 : S.time * 0.12);
-  const ty = H * 0.15, sy = ty + 138, by0 = Math.max(H * 0.54, sy + 112), start = Math.max(H * 0.775, by0 + 150);   // stacked from the top, so short screens do not overlap
+  const ty = Math.max(H * 0.15, 100), sy = ty + 138, by0 = Math.max(H * 0.54, sy + 112), start = Math.max(H * 0.775, by0 + 150);   // stacked from the top, so short screens do not overlap
   bigWord(STR.title1, W / 2 - 22, ty, 84, -0.07);
   bigWord(STR.title2, W / 2 + 26, ty + 74, 84, -0.07);
   sticker(STR.subtitle, W / 2 + 34, sy, 22, C.yolk, C.ink, 0.04, W - 80);
@@ -1241,7 +1290,7 @@ function drawTitle() {
   baby(W / 2, by, 1, blink ? 'happy' : 'neutral', { onesie: C.tomato });
   partyHat(W / 2 + 8, by - 40, 0.9);
   sticker(STR.start, W / 2, start, 30 * (1 + (RM ? 0 : Math.sin(S.time * 5) * 0.04)), C.paper, C.ink, -0.03, W - 80);
-  menuButton(); muteButton();
+  langFlags(); menuButton(); muteButton();
 }
 function drawMonth() {
   sunburst(W / 2, H * 0.4, C.yolk, '#FFD566', RM ? 0 : S.time * 0.3);

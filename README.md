@@ -18,7 +18,8 @@ The same shape as `year-one`.
 |---|---|
 | `index.html` | One canvas and two script tags |
 | `css/style.css` | Page frame and colour tokens |
-| `js/config.js` | Every word on screen, the order of rounds, the timings |
+| `js/config.js` | The order of rounds, the timings |
+| `js/lang/<code>.js` | Every word on screen, one file per language |
 | `js/app.js` | Drawing kit, audio, the games, the shell that runs them |
 
 ## Rules agreed so far
@@ -29,7 +30,7 @@ The same shape as `year-one`.
 4. **The way out is there, but quiet.** "Skip to the invitation" sits in the small menu at the top left of the title, the month cards and the failure dialog. Guests should play, so nothing on screen invites skipping.
 5. **It works with the sound off.** Nothing is communicated by sound alone, and iPhones give web pages no vibration.
 6. **One gesture per game:** tap, keep still, drag or swipe. No sensors and no microphone.
-7. **All text lives in `CONFIG.texts`.** It stays English until the end. The Czech text is the last step and is written by hand by the owners, not machine-translated. `<html lang>` becomes `cs` at that point.
+7. **All text lives in `js/lang`.** One file per language, picked with the flags on the title and remembered per device; the first visit follows the browser language. A key missing from a language falls back to English. The Czech in `cs.js` is a draft written by Fable from the English; the owners read it and rewrite what does not sound like them.
 
 ## The twelve games
 
@@ -55,21 +56,21 @@ Each game appears once, in the order above. Blow deviates from `GAMES.md` in one
 ## Adding a game
 
 1. Add a module to `GAMES` in `js/app.js` with the hooks the others have: `icon`, `duration(level)`, `init(level)`, `down` / `move` / `key`, `update(state, dt)`, `timeout(state)`, `draw(state)`. A game ends by setting `state.result` to `'win'` or `'lose'`.
-2. Add its texts under `texts.games.<id>` in `js/config.js`: `name`, `command`, `hint`, `win`, `lose`, `why`, `fix`.
+2. Add its texts under `texts.games.<id>` in every `js/lang/<code>.js`: `name`, `command`, `hint`, `win`, `lose`, `why`, `fix`.
 3. Add it to `rounds`.
 
 `window.__game` exposes the state for playtests and debugging.
 
 ## Checks
 
-`node tests/check.mjs [screenshot-dir]` runs the `GAMES.md` §5 checks in muted headless Chrome at 360×560 and 390×844: no input, the scripted correct input at both levels, the listed wrong inputs, a clean twelve-round run, and a failure with Try again. With a directory it also saves the first frame of every game.
+`node tests/check.mjs [screenshot-dir]` runs the `GAMES.md` §5 checks in muted headless Chrome at 360×560 and 390×844: no input, the scripted correct input at both levels, the listed wrong inputs, a clean twelve-round run, and a failure with Try again. With a directory it also saves the first frame of every game. It also checks that every language file has exactly the English keys. `FYM_LANG=cs` runs it in Czech.
 
 ## Next steps
 
 1. Feel pass: photo cut-outs of her face in three expressions (happy, crying, asleep), her laugh and her protest as the win and lose sounds.
 2. The reveal: a map fly-in to the venue with MapLibre and OpenFreeMap (a static address card as fallback), date, time, place and an RSVP link.
 3. Playtest with three people who have not seen it, one of them a non-gamer. Redesign or cut any game most of them fail at first sight.
-4. Czech text.
+4. The owners' pass over the Czech draft.
 
 ## Publishing
 

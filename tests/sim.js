@@ -102,6 +102,22 @@ window.__check = (() => {
     const tries = S.tries; restart();
     out.push({ name: 'shell: failure shows why/fix, Try again lands on round 1', ok: hasText && S.r === 0 && S.tries === tries + 1 && S.phase === 'month', want: 'why+fix, r=0, tries+1', got: `text=${hasText} r=${S.r} tries ${tries}->${S.tries} ${S.phase}` });
     goTitle();
+    return out.concat(languages());
+  }
+
+  function languages() {   // every language: the flag switches it, every key resolves, every game draws in it
+    const out = [], keys = o => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' && !Array.isArray(v) ? keys(v).map(s => k + '.' + s) : [k]));
+    const was = LANG;
+    for (const code of LANG_CODES) {
+      goTitle(); render();
+      const flag = HOT.find(b => b.id === 'lang-' + code);
+      if (flag) flag.fn(); else setLang(code);
+      const missing = keys(LANGS.en.texts).filter(k => k.split('.').reduce((o, p) => (o == null ? o : o[p]), STR) == null);
+      const extra = keys(LANGS[code].texts).filter(k => k.split('.').reduce((o, p) => (o == null ? o : o[p]), LANGS.en.texts) === undefined);
+      out.push({ name: `lang ${code}: flag selects it, no missing or unknown keys`, ok: !!flag === LANG_CODES.length > 1 && LANG === code && !missing.length && !extra.length, want: 'flag, all keys', got: `flag=${!!flag} lang=${LANG} missing=[${missing}] unknown=[${extra}]` });
+      for (const id of Object.keys(GAMES)) { Object.assign(S, { phase: 'fail', gid: id, game: GAMES[id], rounds: [{ g: id, lv: 1, sp: 1 }], r: 0, t: 1 }); S.gs = GAMES[id].init(1); S.dur = GAMES[id].duration(1); render(); S.phase = 'play'; render(); }
+    }
+    setLang(was); goTitle();
     return out;
   }
 
