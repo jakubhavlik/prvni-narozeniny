@@ -26,9 +26,8 @@ setLang(initialLang());
 const cv = document.getElementById('game'), ctx = cv.getContext('2d');
 const C = { ink:'#1B1730', paper:'#FFF8EC', yolk:'#FFC83D', tomato:'#FF5C4D', mint:'#2EC4A0', cobalt:'#3355FF',
             night:'#1C2452', skin:'#FFD3B0', cheek:'#FF8FA3', hair:'#6B4226', hand:'#F4B183' };
-const DISPLAY = "'Lilita One','Arial Rounded MT Bold',ui-rounded,system-ui,sans-serif";
+const DISPLAY = "'Baloo 2','Arial Rounded MT Bold',ui-rounded,system-ui,sans-serif";
 const BODY = "'Nunito',ui-rounded,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif";
-let DISPLAY_W = 900;   // heavy weight for the fallback face; 400 once Lilita One (single weight) has loaded
 const RM = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const TAU = Math.PI * 2;
 let W = 360, H = 640, SC = 1, DPR = 1;
@@ -67,7 +66,7 @@ function paper(fill, path, o) {
   if (!o.noStroke) { ctx.lineWidth = o.lw || 3; ctx.strokeStyle = C.ink; ctx.lineJoin = 'round'; ctx.stroke(); }
 }
 function setFont(size, body, weight) {
-  ctx.font = body ? `${weight || 900} ${size}px ${BODY}` : `${DISPLAY_W} ${size}px ${DISPLAY}`;
+  ctx.font = body ? `${weight || 900} ${size}px ${BODY}` : `800 ${size}px ${DISPLAY}`;
 }
 function fitSize(str, size, maxW, body, weight) {
   setFont(size, body, weight);
@@ -1385,8 +1384,9 @@ window.addEventListener('resize', resize);
 
 /* ============================ BOOT ============================ */
 if (document.fonts && document.fonts.load) {
-  document.fonts.load("400 40px 'Lilita One'").then(f => { if (f && f.length) DISPLAY_W = 400; }).catch(() => {});
-  document.fonts.load('900 16px Nunito').catch(() => {}); document.fonts.load('700 16px Nunito').catch(() => {});
+  const chars = [...new Set(JSON.stringify(LANGS))].join('');                    // every glyph any language needs, so Latin Extended (Ť, ř, ů) loads too
+  document.fonts.load("800 40px 'Baloo 2'", chars).catch(() => {});
+  document.fonts.load('900 16px Nunito', chars).catch(() => {}); document.fonts.load('700 16px Nunito', chars).catch(() => {});
 }
 resize();
 let last = performance.now();

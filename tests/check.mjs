@@ -54,6 +54,7 @@ let failed = 0;
 for (const [i, [w, h]] of [[360, 560], [390, 844]].entries()) {
   const s = await session(w, h, 9333 + i);
   try {
+    await s.evaluate('document.fonts.ready.then(() => document.fonts.size)');
     await s.evaluate(inPage);
     const res = await s.evaluate('__check.all()');
     console.log(`\n== ${w}x${h}`);
