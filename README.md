@@ -70,10 +70,4 @@ The slice plays Burp, Shhh, Catch twice. In the full version each game appears o
 
 ## Publishing
 
-Live on `stazinka-pozvanka.developing.party`, set up like `year-one`: an assets-only Cloudflare Worker, `stazinka-pozvanka-prvni-narozeniny`, uploaded by hand with `cf deploy` and a custom domain on the `developing.party` zone. There are no Workers Builds, so a push does not deploy.
-
-`cloudflare.config.ts` holds the Worker name, the domain and `workersDev: false`. Every deploy applies it, so always deploy with it. Deploy from a staging folder with only the site files, so this README stays private:
-
-```bash
-s=$(mktemp -d) && mkdir "$s/site" && cp cloudflare.config.ts "$s" && cp -R index.html css js "$s/site" && (cd "$s" && cf deploy site)
-```
+Live on `stazinka-pozvanka.developing.party`, from the Cloudflare Pages project `prvni-narozeniny`, which is connected to this GitHub repo. A push to `main` deploys to production, and other branches get preview deployments. Pages serves the repo root as it is, with no build step, so every file here is public, this README included.
