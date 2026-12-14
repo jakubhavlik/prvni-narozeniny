@@ -2,7 +2,7 @@
 
 An interactive invitation to a first birthday. Guests play a short run of five-second microgames, one per month of the first year, and the invitation is the prize. Plain static site: no build step, no backend, no dependencies.
 
-**Status:** phase 2. All twelve games are built and played once each at rising speed, with placeholder art and placeholder English text.
+**Status:** 1.0.0, done. Twelve games, one per month, in Czech and English, ending with the invitation for Stázinka's first birthday on 20. 3. Placeholder art.
 
 ## Run it
 
@@ -30,7 +30,7 @@ The same shape as `year-one`.
 4. **The way out is there, but quiet.** "Skip to the invitation" sits in the small menu at the top left of the title, the month cards and the failure dialog. Guests should play, so nothing on screen invites skipping.
 5. **It works with the sound off.** Nothing is communicated by sound alone, and iPhones give web pages no vibration.
 6. **One gesture per game:** tap, keep still, drag or swipe. No sensors and no microphone.
-7. **All text lives in `js/lang`.** One file per language, picked with the flags on the title and remembered per device once a flag is tapped; until then the game is in Czech. A key missing from a language falls back to English. The Czech in `cs.js` is a draft written by Fable from the English; the owners read it and rewrite what does not sound like them.
+7. **All text lives in `js/lang`.** One file per language, picked with the flags on the title and remembered per device once a flag is tapped; until then the game is in Czech. A key missing from a language falls back to English. The Czech in `cs.js` was written by Fable from the English and reviewed by the owners.
 
 ## The twelve games
 
@@ -65,12 +65,12 @@ Each game appears once, in the order above. Blow deviates from `GAMES.md` in one
 
 `node tests/check.mjs [screenshot-dir]` runs the `GAMES.md` §5 checks in muted headless Chrome at 360×560 and 390×844: no input, the scripted correct input at both levels, the listed wrong inputs, a clean twelve-round run, and a failure with Try again. With a directory it also saves the first frame of every game. It also checks that every language file has exactly the English keys. `FYM_LANG=cs` runs it in Czech.
 
-## Next steps
+## Ideas after 1.0.0
 
-1. Feel pass: photo cut-outs of her face in three expressions (happy, crying, asleep), her laugh and her protest as the win and lose sounds.
-2. The reveal: a map fly-in to the venue with MapLibre and OpenFreeMap (a static address card as fallback), date, time, place and an RSVP link.
-3. Playtest with three people who have not seen it, one of them a non-gamer. Redesign or cut any game most of them fail at first sight.
-4. The owners' pass over the Czech draft.
+Optional, none of them needed for the party:
+
+1. Photo cut-outs of her face in three expressions (happy, crying, asleep), her laugh and her protest as the win and lose sounds.
+2. A map to the venue on the invitation card.
 
 ## Publishing
 
