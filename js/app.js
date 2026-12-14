@@ -908,15 +908,16 @@ GAMES.stack = {
   cupH: 44,
   init(lv) { return { lv, need: lv === 1 ? 3 : 4, hits: 0, t: 0, cup: 'hand', ct: 0, cx: W / 2, rolls: [], squash: 0, result: null, rt: 0 }; },
   floor: () => H - 112,
-  sway(gs) { return W / 2 + 90 * Math.sin(TAU * (gs.t / 1.4 + 0.25)); },
+  reach: 38,                                                                       // how far off centre a cup still lands
+  sway(gs) { return W / 2 + 80 * Math.sin(TAU * (gs.t / 2.2 + 0.25)); },
   top(gs) { return this.floor() - this.cupH * (1 + gs.hits); },
-  inside(gs) { return Math.abs(this.sway(gs) - W / 2) <= 34; },
+  inside(gs) { return Math.abs(this.sway(gs) - W / 2) <= this.reach; },
   down(gs) { if (gs.cup !== 'hand') return; gs.cup = 'drop'; gs.ct = 0; gs.cx = this.sway(gs); SFX.tap(); },
   update(gs, dt) {
     gs.t += dt; gs.ct += dt; if (gs.result) gs.rt += dt;
     gs.squash = Math.max(0, gs.squash - dt * 5);
     if (gs.cup === 'drop' && gs.ct >= 0.3) {
-      if (Math.abs(gs.cx - W / 2) <= 34) {
+      if (Math.abs(gs.cx - W / 2) <= this.reach) {
         gs.hits++; gs.squash = 1; SFX.good(gs.hits); buzz(15); burst(W / 2, this.top(gs) + this.cupH, 6, [C.paper, C.yolk]);
         if (gs.hits >= gs.need) { gs.result = 'win'; gs.cup = 'none'; } else { gs.cup = 'wait'; gs.ct = 0; }
       } else {
@@ -941,7 +942,7 @@ GAMES.stack = {
     const fall = gs.result === 'win' ? clamp((gs.rt - 0.25) * 3, 0, 1.4) : 0;
     baby(64, fl - 67, 0.62, gs.result === 'lose' ? 'cry' : gs.result === 'win' || gs.squash > 0.3 ? 'happy' : 'neutral');
     if (!gs.result && gs.cup !== 'none') {
-      dashed(() => rr(W / 2 - 34, hy, 68, this.top(gs) - hy, 10));
+      dashed(() => rr(W / 2 - this.reach, hy, this.reach * 2, this.top(gs) - hy, 10));
     }
     ctx.save(); ctx.translate(W / 2 + 32, fl); ctx.rotate(fall); ctx.translate(-W / 2 - 32, -fl);
     for (let i = 0; i <= gs.hits; i++) this.drawCup(W / 2, fl - c * i, 0, false);
@@ -1046,19 +1047,19 @@ GAMES.blow = {
 
 /* ============================ SHELL ============================ */
 function setPhase(p, dur) { S.phase = p; S.t = 0; S.dur = dur || 0; }
-function startRun(practiceId, retry) {
+function startRun(practiceId) {
   S.menu = null; S.practiceId = practiceId || null; S.practice = !!practiceId;
   S.rounds = practiceId ? [{ g: practiceId, lv: 1, sp: 1 }, { g: practiceId, lv: 2, sp: 1.25 }, { g: practiceId, lv: 2, sp: 1.45 }] : ROUNDS;
   S.r = 0; S.results = []; S.skipped = false; P.length = 0;
-  S.tries = retry ? S.tries + 1 : 1;
+  S.tries = 1;
   BEAT.setBpm(BASE_BPM); MUSIC.start(); enterMonth();
 }
-function restart() { startRun(S.practiceId, true); }
-function enterMonth() {
+function retryMonth() { S.tries++; P.length = 0; MUSIC.start(); enterMonth(true); }   // a failed month is replayed on its own, never the whole year
+function enterMonth(retry) {
   const r = S.rounds[S.r], prev = S.rounds[S.r - 1];
-  S.speed = r.sp; S.faster = !!prev && r.sp > prev.sp; BEAT.setBpm(BASE_BPM * r.sp);
+  S.speed = r.sp; S.faster = !retry && !!prev && r.sp > prev.sp; BEAT.setBpm(BASE_BPM * r.sp);
   if (S.faster) SFX.faster();
-  const base = S.r === 0 && S.tries > 1 ? T.monthRetry : T.month;                // a retry gets back into play fast
+  const base = retry ? T.monthRetry : T.month;                                      // a retry gets back into play fast
   setPhase('month', (base + (S.faster ? T.faster : 0)) / Math.sqrt(S.speed));
 }
 function enterCommand() {
@@ -1252,7 +1253,7 @@ function drawFail() {
   y += 4;
   for (const ln of fix) { label(ln, cx, y, 15.5, C.ink, { body: true, weight: 700 }); y += 21; }
   const mark = HOT.length;
-  chip('retry', STR.retry, cx, top + yBtn, C.yolk, C.ink, restart, 20, 48);
+  chip('retry', STR.retry, cx, top + yBtn, C.yolk, C.ink, retryMonth, 20, 48);
   label(STR.retryNote, cx, top + yNote, 12, 'rgba(27,23,48,.6)', { body: true, weight: 700, maxW: tw });
   ctx.restore();
   menuButton();
@@ -1318,7 +1319,7 @@ function drawResult() {
   ctx.setLineDash([7, 7]); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(27,23,48,.35)'; rr(-140, -86, 280, 172, 12); ctx.stroke(); ctx.setLineDash([]);
   label(STR.inviteTitle, 0, -52, 36, C.tomato, { maxW: 250 });
   STR.invite.forEach((ln, i) => label(ln, 0, -12 + i * 25, 17, C.ink, { body: true, maxW: 250 }));
-  label(STR.inviteNote, 0, 70, 11.5, 'rgba(27,23,48,.6)', { body: true, weight: 700, maxW: 256 });
+  label(STR.inviteNote, 0, 66, 14, C.cobalt, { body: true, weight: 900, maxW: 256 });
   ctx.restore();
   chipRow([{ id: 'again', str: STR.again, fn: () => startRun() }, { id: 'title', str: STR.toTitle, fn: goTitle }], H - 58, C.yolk, C.ink, 17);
   muteButton();
@@ -1372,7 +1373,7 @@ window.addEventListener('keydown', e => {
     e.preventDefault(); AU.unlock();
     if (S.menu) S.menu = null;
     else if (S.phase === 'title' || S.phase === 'result') startRun();
-    else if (S.phase === 'fail') { if (S.t > 0.35) restart(); }
+    else if (S.phase === 'fail') { if (S.t > 0.35) retryMonth(); }
     else if (playing() && S.game.down) {
       const a = S.game.aim ? S.game.aim(S.gs) : { x: S.gs.tx != null ? S.gs.tx : W / 2, y: H / 2 };
       S.game.down(S.gs, a.x, a.y); if (S.game.up) S.game.up(S.gs, a.x, a.y);

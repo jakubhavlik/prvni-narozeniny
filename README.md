@@ -26,7 +26,7 @@ The same shape as `year-one`.
 
 1. **It is an invitation, not a test.** Games are easy and nothing tries to trick the player. Shhh has no bait: the only thing to do is nothing. Off-beat taps in Burp cost nothing.
 2. **Every game is obvious before the first touch.** Either the scene shows a guide (a white pointer hand doing the gesture, a dashed outline, chevrons) until the player does the right thing, or the game reuses a gesture an earlier round already taught. `GAMES.md` has the full rule and the check for each game.
-3. **A failed round explains itself.** A dialog says what went wrong and what to do next time (`why` and `fix` in the config), with a Try again button that restarts from round 1 at once.
+3. **A failed round explains itself.** A dialog says what went wrong and what to do next time (`why` and `fix` in the language file), with a Try again button that replays only that month at once.
 4. **The way out is there, but quiet.** "Skip to the invitation" sits in the small menu at the top left of the title, the month cards and the failure dialog. Guests should play, so nothing on screen invites skipping.
 5. **It works with the sound off.** Nothing is communicated by sound alone, and iPhones give web pages no vibration.
 6. **One gesture per game:** tap, keep still, drag or swipe. No sensors and no microphone.

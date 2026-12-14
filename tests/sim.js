@@ -79,7 +79,7 @@ window.__check = (() => {
     else if (c.mem.first === 1 && !it) { c.mem.first = 2; swipe(c, 100, 100, 1, 0, 80); }
   }, out => [out.gs.flicked === 1 && out.result === 'lose', 'one flick, then lose', `${out.gs.flicked} flicked, ${out.result}`]);
   want('yuck: a tap on the thing knocks it away', 'yuck', c => { const it = c.G.cur(c.gs); if (it && it.t > 0.4) tap(c, it.x, it.y); }, is('win'));
-  want('stack: taps only at the far ends lose', 'stack', c => { if (c.gs.cup === 'hand' && Math.abs(c.G.sway(c.gs) - W / 2) > 85) tap(c); }, is('lose'));
+  want('stack: taps only at the far ends lose', 'stack', c => { if (c.gs.cup === 'hand' && Math.abs(c.G.sway(c.gs) - W / 2) > 75) tap(c); }, is('lose'));
   want('blow: taps only for 10 s do not win', 'blow', every(0.3, c => tap(c)), is(null), { max: 10 });
   want('blow: three swipes within 2 s win', 'blow', every(0.6, c => swipe(c, W / 2 - 50, H / 2, 1, 0, 80)), out => [out.result === 'win' && out.t < 2, 'win before 2 s', `${out.result}@${out.t.toFixed(2)}`]);
 
@@ -95,12 +95,16 @@ window.__check = (() => {
       if (S.phase === 'fail') break;
     }
     out.push({ name: 'shell: clean run reaches the invitation with 12 wins', ok: S.phase === 'result' && S.results.length === 12 && S.results.every(Boolean), want: 'result, 12 wins', got: `${S.phase}, ${S.results.length} results, gid ${S.gid}` });
-    startRun(); guard = 0;
-    while (S.phase !== 'fail' && guard++ < 60 * 30) step();
+    startRun(); guard = 0;                                                           // win months 1 and 2, then do nothing in month 3
+    while (S.phase !== 'fail' && guard++ < 60 * 60) {
+      if (S.phase === 'play' && S.r < 2 && !S.gs.result) solve[S.gid]({ G: S.game, gs: S.gs, act: (h, ...a) => { if (!S.gs.result && S.game[h]) S.game[h](S.gs, ...a); }, mem: S.gs.__mem || (S.gs.__mem = {}) }, S.t);
+      step();
+    }
+    const failedAt = S.r, kept = S.results.length;
     const g = STR.games[S.gid], hasText = !!(g && g.why && g.fix);
     for (let i = 0; i < 30; i++) step();
-    const tries = S.tries; restart();
-    out.push({ name: 'shell: failure shows why/fix, Try again lands on round 1', ok: hasText && S.r === 0 && S.tries === tries + 1 && S.phase === 'month', want: 'why+fix, r=0, tries+1', got: `text=${hasText} r=${S.r} tries ${tries}->${S.tries} ${S.phase}` });
+    const tries = S.tries; retryMonth();
+    out.push({ name: 'shell: failure shows why/fix, Try again replays only that month', ok: hasText && failedAt === 2 && S.r === 2 && S.results.length === kept && S.tries === tries + 1 && S.phase === 'month', want: 'fail in month 3, back in month 3, 2 wins kept, tries+1', got: `failed r=${failedAt}, now r=${S.r}, wins ${kept}->${S.results.length}, tries ${tries}->${S.tries} ${S.phase} text=${hasText}` });
     goTitle();
     return out.concat(languages());
   }
@@ -140,7 +144,9 @@ window.__check = (() => {
       return new Promise(r => requestAnimationFrame(() => r()));
     },
     screen(name) {
-      goTitle(); S.menu = name === 'menu' ? 'main' : name === 'practice' ? 'practice' : null; render();
+      goTitle(); S.menu = name === 'menu' ? 'main' : name === 'practice' ? 'practice' : null;
+      if (name === 'result') { S.rounds = ROUNDS; S.results = ROUNDS.map(() => true); S.skipped = false; S.tries = 3; setPhase('result'); S.t = 3; }
+      render();
       return new Promise(r => requestAnimationFrame(() => r()));
     },
   };

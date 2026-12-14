@@ -70,7 +70,7 @@ It is an invitation, not a test. Wrong input costs nothing unless a game's secti
 | 12 | 12 | `blow` | 1.3 | Boss, untimed | Swipe | |
 
 - The existing shell shows the "Faster!" card whenever `sp` rises, so it appears before rounds 5 and 9.
-- A failed round opens the dialog with that game's `why` and `fix`, and Try again restarts from round 1.
+- A failed round opens the dialog with that game's `why` and `fix`, and Try again replays only that month.
 - Each game is played once, at level 1. Keep the `level` argument: the practice mode on the title screen plays a game at level 1, 2, 2.
 - Target length of a clean run: about 80 seconds.
 
@@ -298,9 +298,9 @@ It is an invitation, not a test. Wrong input costs nothing unless a game's secti
 | Framing | N times: 3 pips (level 2: 4) |
 | Duration | 6.0 |
 
-**Scene.** A floor. One cup already stands at the bottom middle as the tower's base. The parent's hand holds the next cup above and sways it left and right (amplitude 90, period 1.4). A dashed column rises from the tower top to the swaying cup's height. She watches from the side.
+**Scene.** A floor. One cup already stands at the bottom middle as the tower's base. The parent's hand holds the next cup above and sways it left and right (amplitude 80, period 2.2). A dashed column rises from the tower top to the swaying cup's height. She watches from the side.
 
-**Rules.** A tap drops the cup straight down in 0.3. If its centre is within 34 of the tower's centre it lands, slides to the centre, and fills a pip. Otherwise it bounces off and rolls away, and a new cup is in the hand 0.25 later; nothing is lost. Three cups win. The tower never falls during the round.
+**Rules.** A tap drops the cup straight down in 0.3. If its centre is within 38 of the tower's centre it lands, slides to the centre, and fills a pip. Otherwise it bounces off and rolls away, and a new cup is in the hand 0.25 later; nothing is lost. Three cups win. The tower never falls during the round.
 
 **Guide.** The pointer hand at the bottom, lifted while the cup is outside the dashed column and pressing while it is inside. The cup gets a yellow outline while inside. Gone after the first pip.
 
@@ -364,13 +364,13 @@ Run these in a headless browser at 360 x 560 and at 390 x 844, reading state fro
 2. For each game: doing nothing gives the result its section says, and that result arrives without an error.
 3. For each game: the scripted correct input wins.
 4. For each game: the listed wrong input does not fail the round, except Shhh.
-5. A failure shows the game's own `why` and `fix`, and Try again lands on round 1 with `S.tries` one higher.
+5. A failure shows the game's own `why` and `fix`, and Try again replays the same month with `S.tries` one higher.
 6. Nothing in a scene overlaps the hint pill (top 56) or the candle (bottom 70) at either size.
 7. The guide is on screen in the first frame of every round and gone after the first correct action.
 8. A screenshot of each game's first frame, shown to someone who has not seen the game: they can say what to do. This one is for the owners to run with real people.
 
 ## 6. Open decisions for the owners
 
-1. **Restart point.** A failure in round 10 sends the guest back to round 1. With twelve rounds that is up to 70 seconds of replay. Alternatives: retry the same round, or checkpoints at rounds 5 and 9.
+1. **Restart point.** Decided: a failure replays only that month, after playtesting showed restarting the year was too harsh.
 2. **A second chance in Shhh.** The first touch could make her stir and show the crossed-out hand larger, with only the second touch waking her.
 3. **Real moments.** Rounds 2, 8, 9 and 10 use generic placeholders (peekaboo, the cat's bowl, keys and a sock, stacking cups). Swap in what really happened.

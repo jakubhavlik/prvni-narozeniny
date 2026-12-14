@@ -66,7 +66,7 @@ for (const [i, [w, h]] of [[360, 560], [390, 844]].entries()) {
         const { data } = await s.send('Page.captureScreenshot', { format: 'png' });
         writeFileSync(join(shots, `${w}x${h}-${id}.png`), Buffer.from(data, 'base64'));
       }
-      for (const scr of ['title', 'menu', 'practice']) {
+      for (const scr of ['title', 'menu', 'practice', 'result']) {
         await s.evaluate(`__check.screen(${JSON.stringify(scr)})`);
         const { data } = await s.send('Page.captureScreenshot', { format: 'png' });
         writeFileSync(join(shots, `${w}x${h}-_${scr}.png`), Buffer.from(data, 'base64'));
